@@ -1,7 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="xena_primary">#3B2A5C</color>
-    <color name="xena_primary_dark">#24183A</color>
+    <color name="xena_bg">#121016</color>
+    <color name="xena_surface">#221D2A</color>
+    <color name="xena_selected">#241D30</color>
+    <color name="xena_track">#3A3245</color>
+    <color name="xena_text">#ECE6F0</color>
+    <color name="xena_muted">#8F8699</color>
+    <color name="xena_faint">#6F6779</color>
+    <color name="xena_chip_text">#BDB3C8</color>
     <color name="xena_accent">#E0A43A</color>
-    <color name="xena_icon_bg">#3B2A5C</color>
+    <color name="xena_accent_light">#F3C46E</color>
+    <color name="xena_violet">#8E7BB8</color>
+    <color name="xena_icon_bg">#121016</color>
 </resources>

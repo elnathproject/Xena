@@ -2,83 +2,175 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="@color/xena_bg"
     android:orientation="vertical">
 
-    <TextView
-        android:id="@+id/path"
+    <!-- Intestazione: percorso a pillole, nome della cartella, conteggio, tasto play rotondo -->
+    <RelativeLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:ellipsize="start"
-        android:padding="12dp"
-        android:singleLine="true"
-        android:textAppearance="?android:attr/textAppearanceMedium" />
+        android:paddingStart="18dp"
+        android:paddingTop="12dp"
+        android:paddingEnd="10dp"
+        android:paddingBottom="6dp">
 
-    <Button
-        android:id="@+id/play_folder"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginHorizontal="12dp"
-        android:enabled="false"
-        android:text="@string/play_folder" />
+        <ImageButton
+            android:id="@+id/menu"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_alignParentEnd="true"
+            android:layout_alignParentTop="true"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/menu"
+            android:src="@drawable/ic_more"
+            android:tint="@color/xena_muted" />
+
+        <HorizontalScrollView
+            android:id="@+id/crumbs_scroll"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_alignParentStart="true"
+            android:layout_alignParentTop="true"
+            android:layout_marginTop="8dp"
+            android:layout_toStartOf="@id/menu"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:id="@+id/crumbs"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal" />
+        </HorizontalScrollView>
+
+        <TextView
+            android:id="@+id/title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_below="@id/crumbs_scroll"
+            android:layout_marginTop="14dp"
+            android:layout_marginEnd="76dp"
+            android:ellipsize="end"
+            android:maxLines="2"
+            android:textColor="@color/xena_text"
+            android:textSize="26sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/subtitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_below="@id/title"
+            android:layout_marginEnd="76dp"
+            android:textColor="@color/xena_muted"
+            android:textSize="13sp" />
+
+        <Button
+            android:id="@+id/play_folder"
+            android:layout_width="58dp"
+            android:layout_height="58dp"
+            android:layout_alignBottom="@id/subtitle"
+            android:layout_alignParentEnd="true"
+            android:layout_marginEnd="8dp"
+            android:background="@drawable/bg_fab"
+            android:contentDescription="@string/play_folder"
+            android:elevation="6dp"
+            android:enabled="false"
+            android:padding="0dp"
+            android:text="▶"
+            android:textColor="@color/xena_bg"
+            android:textSize="22sp" />
+    </RelativeLayout>
 
     <TextView
         android:id="@+id/status"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:padding="12dp"
+        android:paddingHorizontal="18dp"
+        android:paddingVertical="10dp"
+        android:textColor="@color/xena_muted"
         android:visibility="gone" />
 
     <ListView
         android:id="@+id/list"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1" />
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:divider="@null"
+        android:paddingHorizontal="10dp"
+        android:paddingTop="4dp"
+        android:selector="@android:color/transparent" />
 
+    <!-- Lettore: titolo, comandi, avanzamento -->
     <LinearLayout
         android:id="@+id/player_bar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@color/xena_primary"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:padding="6dp"
+        android:layout_margin="10dp"
+        android:background="@drawable/bg_card"
+        android:orientation="vertical"
+        android:paddingHorizontal="12dp"
+        android:paddingTop="4dp"
+        android:paddingBottom="10dp"
         android:visibility="gone">
 
-        <TextView
-            android:id="@+id/now_playing"
-            android:layout_width="0dp"
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:ellipsize="end"
-            android:paddingHorizontal="8dp"
-            android:singleLine="true"
-            android:textColor="#FFFFFF" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-        <Button
-            android:id="@+id/previous"
-            style="?android:attr/borderlessButtonStyle"
-            android:layout_width="56dp"
-            android:layout_height="wrap_content"
-            android:contentDescription="@string/previous"
-            android:text="⏮"
-            android:textColor="#FFFFFF" />
+            <TextView
+                android:id="@+id/now_playing"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:singleLine="true"
+                android:textColor="@color/xena_text"
+                android:textSize="14sp" />
 
-        <Button
-            android:id="@+id/play_pause"
-            style="?android:attr/borderlessButtonStyle"
-            android:layout_width="56dp"
-            android:layout_height="wrap_content"
-            android:contentDescription="@string/play_pause"
-            android:text="▶"
-            android:textColor="#FFFFFF" />
+            <Button
+                android:id="@+id/previous"
+                style="?android:attr/borderlessButtonStyle"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:contentDescription="@string/previous"
+                android:padding="0dp"
+                android:text="⏮"
+                android:textColor="@color/xena_text"
+                android:textSize="18sp" />
 
-        <Button
-            android:id="@+id/next"
-            style="?android:attr/borderlessButtonStyle"
-            android:layout_width="56dp"
-            android:layout_height="wrap_content"
-            android:contentDescription="@string/next"
-            android:text="⏭"
-            android:textColor="#FFFFFF" />
+            <Button
+                android:id="@+id/play_pause"
+                style="?android:attr/borderlessButtonStyle"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:contentDescription="@string/play_pause"
+                android:padding="0dp"
+                android:text="▶"
+                android:textColor="@color/xena_accent"
+                android:textSize="20sp" />
+
+            <Button
+                android:id="@+id/next"
+                style="?android:attr/borderlessButtonStyle"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:contentDescription="@string/next"
+                android:padding="0dp"
+                android:text="⏭"
+                android:textColor="@color/xena_text"
+                android:textSize="18sp" />
+        </LinearLayout>
+
+        <ProgressBar
+            android:id="@+id/progress"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="3dp"
+            android:max="1000"
+            android:progressBackgroundTint="@color/xena_track"
+            android:progressTint="@color/xena_accent" />
     </LinearLayout>
 </LinearLayout>

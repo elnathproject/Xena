@@ -1,8 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Xena" parent="android:Theme.Material.Light.DarkActionBar">
-        <item name="android:colorPrimary">@color/xena_primary</item>
-        <item name="android:colorPrimaryDark">@color/xena_primary_dark</item>
+    <!-- Sempre scuro (proposta B). Le impostazioni tengono la barra del titolo. -->
+    <style name="Theme.Xena" parent="android:Theme.Material">
+        <item name="android:colorPrimary">@color/xena_surface</item>
+        <item name="android:colorPrimaryDark">@color/xena_bg</item>
         <item name="android:colorAccent">@color/xena_accent</item>
+        <item name="android:colorBackground">@color/xena_bg</item>
+        <item name="android:windowBackground">@color/xena_bg</item>
+        <item name="android:statusBarColor">@color/xena_bg</item>
+        <item name="android:navigationBarColor">@color/xena_bg</item>
+        <item name="android:textColorPrimary">@color/xena_text</item>
+        <item name="android:textColorSecondary">@color/xena_muted</item>
+    </style>
+
+    <style name="Theme.Xena.Main">
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowNoTitle">true</item>
     </style>
 </resources>

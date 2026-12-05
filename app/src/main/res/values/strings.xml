@@ -3,6 +3,7 @@
     <string name="app_name">Xena</string>
     <string name="settings">Impostazioni</string>
     <string name="refresh">Aggiorna</string>
+    <string name="menu">Menu</string>
     <string name="play_folder">Suona questa cartella</string>
     <string name="previous">Brano precedente</string>
     <string name="next">Brano successivo</string>

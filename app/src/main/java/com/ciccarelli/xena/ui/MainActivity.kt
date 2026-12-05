@@ -10,17 +10,23 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
-import android.view.Menu
-import android.view.MenuItem
+import android.os.Handler
+import android.os.Looper
 import android.view.View
-import android.widget.ArrayAdapter
+import android.view.ViewGroup
+import android.widget.BaseAdapter
 import android.widget.Button
+import android.widget.HorizontalScrollView
+import android.widget.LinearLayout
 import android.widget.ListView
+import android.widget.PopupMenu
+import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.core.content.ContextCompat
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
@@ -37,39 +43,61 @@ import com.google.common.util.concurrent.ListenableFuture
 import java.io.IOException
 import java.util.concurrent.Executors
 
-/** Navigazione per cartelle del bucket e controlli del lettore. */
+/**
+ * Navigazione per cartelle del bucket e controlli del lettore (interfaccia «B», scura):
+ * percorso a pillole toccabili, nome della cartella grande, tasto play rotondo, brani numerati,
+ * lettore in basso con barra di avanzamento.
+ */
 class MainActivity : ComponentActivity() {
-    private lateinit var pathView: TextView
+    private lateinit var crumbs: LinearLayout
+    private lateinit var crumbsScroll: HorizontalScrollView
+    private lateinit var titleView: TextView
+    private lateinit var subtitleView: TextView
     private lateinit var statusView: TextView
     private lateinit var listView: ListView
     private lateinit var playFolder: Button
     private lateinit var playerBar: View
     private lateinit var nowPlaying: TextView
     private lateinit var playPause: Button
+    private lateinit var progress: ProgressBar
 
     private val io = Executors.newSingleThreadExecutor()
+    private val main = Handler(Looper.getMainLooper())
     private var config: S3Config? = null
     private var prefix = ""
     private var content = Library.Content(emptyList(), emptyList(), 0)
     private var loadId = 0
     private var settingsOpened = false
+    private val adapter = EntryAdapter()
 
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private val controller: MediaController?
         get() = controllerFuture?.takeIf { it.isDone }?.let { runCatching { it.get() }.getOrNull() }
 
+    private val tick = object : Runnable {
+        override fun run() {
+            updateProgress()
+            main.postDelayed(this, 500)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
-        pathView = findViewById(R.id.path)
+        crumbs = findViewById(R.id.crumbs)
+        crumbsScroll = findViewById(R.id.crumbs_scroll)
+        titleView = findViewById(R.id.title)
+        subtitleView = findViewById(R.id.subtitle)
         statusView = findViewById(R.id.status)
         listView = findViewById(R.id.list)
         playFolder = findViewById(R.id.play_folder)
         playerBar = findViewById(R.id.player_bar)
         nowPlaying = findViewById(R.id.now_playing)
         playPause = findViewById(R.id.play_pause)
+        progress = findViewById(R.id.progress)
         prefix = savedInstanceState?.getString("prefix") ?: ""
 
+        listView.adapter = adapter
         listView.setOnItemClickListener { _, _, position, _ ->
             val folders = content.folders
             if (position < folders.size) open(folders[position].prefix) else playFrom(position - folders.size)
@@ -77,9 +105,8 @@ class MainActivity : ComponentActivity() {
         playFolder.setOnClickListener { playFrom(0) }
         findViewById<Button>(R.id.previous).setOnClickListener { controller?.seekToPreviousMediaItem() }
         findViewById<Button>(R.id.next).setOnClickListener { controller?.seekToNextMediaItem() }
-        playPause.setOnClickListener {
-            controller?.let { c -> if (c.isPlaying) c.pause() else c.play() }
-        }
+        playPause.setOnClickListener { controller?.let { c -> if (c.isPlaying) c.pause() else c.play() } }
+        findViewById<View>(R.id.menu).setOnClickListener { showMenu(it) }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 val root = config?.root ?: ""
@@ -97,9 +124,8 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         val cfg = ConfigStore(this).load()
         if (cfg == null) {
-            pathView.text = ""
-            statusView.text = "Inserisci i dati di accesso al bucket dal menu Impostazioni."
-            statusView.visibility = View.VISIBLE
+            showHeader(null, "")
+            showStatus("Inserisci i dati di accesso al bucket dal menu ⋮ → Impostazioni.")
             if (!settingsOpened) {
                 settingsOpened = true // solo al primo avvio: tornando indietro non si riapre in ciclo
                 startActivity(Intent(this, SettingsActivity::class.java))
@@ -111,9 +137,11 @@ class MainActivity : ComponentActivity() {
         if (changed && !prefix.startsWith(cfg.root)) prefix = cfg.root
         if (changed || content.folders.isEmpty() && content.tracks.isEmpty()) load()
         connectController()
+        main.post(tick)
     }
 
     override fun onStop() {
+        main.removeCallbacks(tick)
         controllerFuture?.let { MediaController.releaseFuture(it) }
         controllerFuture = null
         super.onStop()
@@ -124,15 +152,18 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
-    override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        menuInflater.inflate(R.menu.main, menu)
-        return true
-    }
-
-    override fun onOptionsItemSelected(item: MenuItem): Boolean = when (item.itemId) {
-        R.id.action_refresh -> { load(); true }
-        R.id.action_settings -> { startActivity(Intent(this, SettingsActivity::class.java)); true }
-        else -> super.onOptionsItemSelected(item)
+    private fun showMenu(anchor: View) {
+        PopupMenu(this, anchor).apply {
+            menuInflater.inflate(R.menu.main, menu)
+            setOnMenuItemClickListener {
+                when (it.itemId) {
+                    R.id.action_refresh -> load()
+                    R.id.action_settings -> startActivity(Intent(this@MainActivity, SettingsActivity::class.java))
+                }
+                true
+            }
+            show()
+        }
     }
 
     private fun open(newPrefix: String) {
@@ -144,11 +175,12 @@ class MainActivity : ComponentActivity() {
         val cfg = config ?: return
         val id = ++loadId
         val current = prefix
-        pathView.text = pathLabel(cfg, current)
-        statusView.text = "Caricamento…"
-        statusView.visibility = View.VISIBLE
+        showHeader(cfg, current)
+        subtitleView.text = ""
+        showStatus("Caricamento…")
         playFolder.isEnabled = false
-        listView.adapter = null
+        content = Library.Content(emptyList(), emptyList(), 0)
+        adapter.notifyDataSetChanged()
         io.execute {
             val result = try {
                 Result.success(Library.content(current, S3Client(cfg).list(current)))
@@ -159,27 +191,69 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Pillole del percorso (dal bucket alla cartella corrente) e nome della cartella. */
+    private fun showHeader(cfg: S3Config?, p: String) {
+        crumbs.removeAllViews()
+        if (cfg == null) {
+            titleView.text = getString(R.string.app_name)
+            return
+        }
+        val segments = p.trimEnd('/').split('/').filter { it.isNotEmpty() }
+        val chips = mutableListOf(cfg.bucket to "")
+        var acc = ""
+        for (s in segments.dropLast(1)) {
+            acc += "$s/"
+            chips += s to acc
+        }
+        for ((label, target) in chips) {
+            val chip = layoutInflater.inflate(R.layout.chip, crumbs, false) as TextView
+            chip.text = label
+            if (target.length >= cfg.root.length) { // antenati della cartella corrente: dentro la cartella iniziale
+                chip.setOnClickListener { open(target) }
+            } else {
+                chip.alpha = 0.5f // sopra la cartella iniziale: non si può salire
+            }
+            crumbs.addView(chip)
+        }
+        crumbsScroll.post { crumbsScroll.fullScroll(View.FOCUS_RIGHT) }
+        titleView.text = segments.lastOrNull() ?: cfg.bucket
+    }
+
+    private fun showStatus(text: String) {
+        statusView.text = text
+        statusView.visibility = if (text.isEmpty()) View.GONE else View.VISIBLE
+    }
+
     private fun show(result: Result<Library.Content>) {
         result.onFailure {
             content = Library.Content(emptyList(), emptyList(), 0)
-            statusView.text = it.message ?: "Errore."
-            statusView.visibility = View.VISIBLE
+            adapter.notifyDataSetChanged()
+            showStatus(it.message ?: "Errore.")
             return
         }
         content = result.getOrThrow()
-        val labels = content.folders.map { "📁  ${it.name}" } + content.tracks.map { "♪  ${it.name}" }
-        listView.adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, labels)
+        adapter.notifyDataSetChanged()
         playFolder.isEnabled = content.tracks.isNotEmpty()
-        statusView.visibility = if (labels.isEmpty() || content.tracks.isEmpty()) View.VISIBLE else View.GONE
-        statusView.text = when {
-            labels.isEmpty() && content.otherFiles > 0 -> "Nessun brano in questa cartella (${content.otherFiles} file non audio)."
-            labels.isEmpty() -> "Cartella vuota."
-            content.tracks.isEmpty() -> "Nessun brano in questa cartella: apri una sottocartella."
-            else -> ""
-        }
+        subtitleView.text = listOfNotNull(
+            count(content.tracks.size, "brano", "brani"),
+            count(content.folders.size, "cartella", "cartelle"),
+            count(content.otherFiles, "altro file", "altri file"),
+        ).joinToString(" · ")
+        showStatus(
+            when {
+                content.folders.isEmpty() && content.tracks.isEmpty() && content.otherFiles > 0 ->
+                    "Nessun brano in questa cartella."
+                content.folders.isEmpty() && content.tracks.isEmpty() -> "Cartella vuota."
+                else -> ""
+            },
+        )
     }
 
-    private fun pathLabel(cfg: S3Config, p: String) = cfg.bucket + "/" + p
+    private fun count(n: Int, one: String, many: String) = when (n) {
+        0 -> null
+        1 -> "1 $one"
+        else -> "$n $many"
+    }
 
     private fun playFrom(index: Int) {
         val c = controller
@@ -221,6 +295,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun updateBar() {
+        adapter.notifyDataSetChanged() // evidenzia il brano in riproduzione
         val c = controller
         if (c == null || c.mediaItemCount == 0) {
             playerBar.visibility = View.GONE
@@ -229,6 +304,13 @@ class MainActivity : ComponentActivity() {
         playerBar.visibility = View.VISIBLE
         nowPlaying.text = c.mediaMetadata.title ?: ""
         playPause.text = if (c.isPlaying) "⏸" else "▶"
+        updateProgress()
+    }
+
+    private fun updateProgress() {
+        val c = controller ?: return
+        val d = c.duration
+        progress.progress = if (d == C.TIME_UNSET || d <= 0) 0 else (c.currentPosition * 1000 / d).toInt()
     }
 
     private fun playbackError(e: PlaybackException) = when (e.errorCode) {
@@ -252,6 +334,45 @@ class MainActivity : ComponentActivity() {
             PackageManager.PERMISSION_GRANTED
         ) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+        }
+    }
+
+    /** Righe: cartelle con «▸» ambra, brani numerati con il formato a destra, brano in corso evidenziato. */
+    private inner class EntryAdapter : BaseAdapter() {
+        override fun getCount() = content.folders.size + content.tracks.size
+        override fun getItem(position: Int): Any =
+            if (position < content.folders.size) content.folders[position]
+            else content.tracks[position - content.folders.size]
+        override fun getItemId(position: Int) = position.toLong()
+
+        override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+            val v = convertView ?: layoutInflater.inflate(R.layout.row_entry, parent, false)
+            val marker = v.findViewById<TextView>(R.id.marker)
+            val name = v.findViewById<TextView>(R.id.name)
+            val format = v.findViewById<TextView>(R.id.format)
+            val text = getColor(R.color.xena_text)
+            val faint = getColor(R.color.xena_faint)
+            val accent = getColor(R.color.xena_accent)
+            when (val item = getItem(position)) {
+                is Library.Folder -> {
+                    marker.text = "▸"
+                    marker.setTextColor(accent)
+                    name.text = item.name
+                    name.setTextColor(text)
+                    format.text = ""
+                    v.background = null
+                }
+                is Library.Track -> {
+                    val playing = controller?.currentMediaItem?.mediaId == item.key
+                    marker.text = if (playing) "♪" else (position - content.folders.size + 1).toString()
+                    marker.setTextColor(if (playing) accent else faint)
+                    name.text = Library.title(item.name)
+                    name.setTextColor(if (playing) getColor(R.color.xena_accent_light) else text)
+                    format.text = item.name.substringAfterLast('.', "").uppercase()
+                    v.background = if (playing) getDrawable(R.drawable.bg_selected) else null
+                }
+            }
+            return v
         }
     }
 }

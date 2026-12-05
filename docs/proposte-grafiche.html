@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Xena: proposte grafiche</title>
+<style>
+  :root { --ink:#1d1b20; --muted:#6b6670; --line:#e4e0e8; }
+  * { box-sizing: border-box; }
+  body { margin:0; font: 15px/1.5 -apple-system, "Helvetica Neue", Arial, sans-serif; color:var(--ink); background:#f6f4f8; }
+  main { max-width: 1180px; margin: 0 auto; padding: 32px 24px 64px; }
+  h1 { font-size: 28px; margin: 0 0 4px; }
+  h2 { font-size: 21px; margin: 48px 0 6px; padding-top: 16px; border-top: 1px solid var(--line); }
+  p.lead { color: var(--muted); margin: 0 0 8px; max-width: 760px; }
+  .grid { display:grid; gap: 22px; }
+  .icons { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); margin-top: 18px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:14px; padding:18px; }
+  .card h3 { margin: 12px 0 2px; font-size: 16px; }
+  .card p { margin: 0; color: var(--muted); font-size: 13.5px; }
+  .shapes { display:flex; gap:14px; align-items:flex-end; }
+  .shapes svg { display:block; }
+  .round { clip-path: circle(50%); }
+  .squircle { border-radius: 26%; overflow:hidden; }
+  .small { width: 48px; height: 48px; }
+  .homescreen { display:flex; gap:10px; margin-top:12px; padding:10px; border-radius:10px; background: linear-gradient(135deg,#5b6b8a,#a48aa8); }
+  .homescreen svg { width:44px; height:44px; clip-path: circle(50%); }
+  .phones { grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); margin-top: 18px; }
+  .phone { width: 320px; height: 660px; border-radius: 34px; border: 9px solid #111; overflow:hidden; position:relative; margin: 0 auto; box-shadow: 0 10px 30px rgba(0,0,0,.18); display:flex; flex-direction:column; }
+  .status { height: 24px; font-size: 11px; display:flex; justify-content:space-between; padding: 4px 16px 0; }
+  .caption { text-align:center; margin-top: 12px; }
+  .caption b { display:block; }
+  .caption span { color: var(--muted); font-size: 13.5px; }
+  /* A: essenziale */
+  .a { background:#fff; color:#1d1b20; }
+  .a .status { background:#24183a; color:#fff; }
+  .a .bar { background:#3b2a5c; color:#fff; padding: 12px 14px; font-size: 18px; display:flex; justify-content:space-between; }
+  .a .path { padding: 10px 14px; color:#6b6670; font-size: 13px; }
+  .a .btn { margin: 0 14px 6px; background:#e0a43a; color:#1d1b20; border-radius: 6px; text-align:center; padding: 10px; font-weight: 600; font-size: 14px; letter-spacing:.02em; }
+  .a ul { list-style:none; margin:0; padding:0; flex:1; overflow:hidden; }
+  .a li { padding: 13px 14px; border-bottom: 1px solid #eee; font-size: 14.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .a li.on { background:#f3ecfa; font-weight:600; }
+  .a .mini { background:#3b2a5c; color:#fff; display:flex; align-items:center; padding: 10px 12px; gap: 14px; font-size: 13.5px; }
+  .a .mini .t { flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  /* B: scuro */
+  .b { background:#121016; color:#ece6f0; }
+  .b .status { color:#aaa; }
+  .b .head { padding: 14px 18px 8px; }
+  .b .crumbs { display:flex; gap:6px; flex-wrap:wrap; font-size: 11.5px; }
+  .b .crumbs span { background:#221d2a; color:#bdb3c8; border-radius: 20px; padding: 3px 10px; }
+  .b h4 { font-size: 26px; margin: 12px 0 2px; font-weight: 700; }
+  .b .sub { color:#8f8699; font-size: 12.5px; }
+  .b .play { position:absolute; right: 18px; top: 112px; width: 58px; height: 58px; border-radius: 50%; background:#e0a43a; color:#121016; display:flex; align-items:center; justify-content:center; font-size: 24px; box-shadow: 0 6px 18px rgba(224,164,58,.35); }
+  .b ul { list-style:none; margin: 14px 0 0; padding: 0 10px; flex:1; overflow:hidden; }
+  .b li { display:flex; gap: 12px; align-items:center; padding: 10px 8px; border-radius: 10px; font-size: 14px; }
+  .b li .n { width: 26px; color:#6f6779; text-align:right; font-variant-numeric: tabular-nums; }
+  .b li .d { margin-left:auto; color:#6f6779; font-size: 12px; }
+  .b li.on { background:#241d30; color:#f3c46e; }
+  .b li.folder .n { color:#e0a43a; }
+  .b .mini { margin: 8px 10px 10px; background:#221d2a; border-radius: 14px; padding: 10px 12px; }
+  .b .mini .row { display:flex; align-items:center; gap: 14px; font-size: 13.5px; }
+  .b .mini .t { flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .b .prog { height: 3px; background:#3a3245; border-radius: 2px; margin-top: 9px; }
+  .b .prog i { display:block; height:100%; width: 38%; background:#e0a43a; border-radius:2px; }
+  /* C: copertine */
+  .c { background:#f4efe6; color:#2a2420; }
+  .c .status { color:#6b5f55; }
+  .c .bar { padding: 10px 16px 4px; display:flex; justify-content:space-between; align-items:center; }
+  .c .bar b { font-size: 20px; letter-spacing: .04em; }
+  .c .path { padding: 0 16px 10px; color:#8a7c70; font-size: 12.5px; }
+  .c .tiles { display:grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 0 16px; flex:1; overflow:hidden; align-content:start; }
+  .c .tile { border-radius: 12px; aspect-ratio: 1; padding: 10px; display:flex; flex-direction:column; justify-content:flex-end; color:#fff; font-size: 13px; font-weight: 600; line-height:1.25; position:relative; }
+  .c .tile small { font-weight: 400; opacity: .8; font-size: 11px; }
+  .c .tile .ini { position:absolute; top: 8px; left: 10px; font-size: 30px; font-weight: 800; opacity:.35; }
+  .c .mini { background:#2a2420; color:#f4efe6; display:flex; align-items:center; gap: 12px; padding: 12px 14px; font-size: 13.5px; }
+  .c .mini .t { flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .c .mini .sq { width: 34px; height: 34px; border-radius: 6px; background:#b5543a; }
+  .note { margin-top: 28px; background:#fff; border:1px solid var(--line); border-radius: 14px; padding: 16px 20px; }
+  .note li { margin: 4px 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Xena: proposte grafiche</h1>
+  <p class="lead">Cinque icone e tre interfacce da confrontare. Le icone sono mostrate grandi, nelle forme che Android applica (cerchio e quadrato arrotondato), piccole e su uno sfondo da schermata home. Le interfacce mostrano la stessa cartella con tre caratteri diversi: tutte fanno le stesse cose della versione 0.1, cambia solo l'aspetto.</p>
+
+  <h2>Icone</h2>
+  <div class="grid icons">
+
+    <!-- 1 -->
+    <div class="card">
+      <div class="shapes">
+        <svg class="round" width="120" height="120" viewBox="0 0 108 108"><rect width="108" height="108" fill="#3B2A5C"/><path fill="#E0A43A" d="M48,34 L70,30 L70,62 A7,6 0 1,1 66,56.5 L66,40 L52,42.5 L52,66 A7,6 0 1,1 48,60.5 Z"/><path stroke="#F3E9D8" stroke-width="2.5" stroke-linecap="round" fill="none" d="M32,78 Q40,72 48,78 T64,78 T80,78"/></svg>
+        <svg class="squircle" width="84" height="84" viewBox="0 0 108 108"><rect width="108" height="108" fill="#3B2A5C"/><path fill="#E0A43A" d="M48,34 L70,30 L70,62 A7,6 0 1,1 66,56.5 L66,40 L52,42.5 L52,66 A7,6 0 1,1 48,60.5 Z"/><path stroke="#F3E9D8" stroke-width="2.5" stroke-linecap="round" fill="none" d="M32,78 Q40,72 48,78 T64,78 T80,78"/></svg>
+        <svg class="round small" viewBox="0 0 108 108"><rect width="108" height="108" fill="#3B2A5C"/><path fill="#E0A43A" d="M48,34 L70,30 L70,62 A7,6 0 1,1 66,56.5 L66,40 L52,42.5 L52,66 A7,6 0 1,1 48,60.5 Z"/></svg>
+      </div>
+      <h3>1. Nota e onda (quella attuale)</h3>
+      <p>Viola e ambra. Chiara e leggibile, ma generica: somiglia a molti lettori musicali.</p>
+    </div>
+
+    <!-- 2 -->
+    <div class="card">
+      <div class="shapes">
+        <svg class="round" width="120" height="120" viewBox="0 0 108 108"><rect width="108" height="108" fill="#121016"/><path stroke="#E0A43A" stroke-width="6" stroke-linecap="round" fill="none" d="M32,32 C46,46 46,46 54,54 C62,62 62,62 76,76"/><path stroke="#E0A43A" stroke-width="6" stroke-linecap="round" fill="none" d="M76,32 C70,40 64,40 60,46 C56,52 52,56 48,62 C44,68 38,68 32,76"/><path stroke="#8E7BB8" stroke-width="3" stroke-linecap="round" fill="none" d="M30,54 Q36,46 42,54 T54,54 T66,54 T78,54"/></svg>
+        <svg class="squircle" width="84" height="84" viewBox="0 0 108 108"><rect width="108" height="108" fill="#121016"/><path stroke="#E0A43A" stroke-width="6" stroke-linecap="round" fill="none" d="M32,32 C46,46 46,46 54,54 C62,62 62,62 76,76"/><path stroke="#E0A43A" stroke-width="6" stroke-linecap="round" fill="none" d="M76,32 C70,40 64,40 60,46 C56,52 52,56 48,62 C44,68 38,68 32,76"/><path stroke="#8E7BB8" stroke-width="3" stroke-linecap="round" fill="none" d="M30,54 Q36,46 42,54 T54,54 T66,54 T78,54"/></svg>
+        <svg class="round small" viewBox="0 0 108 108"><rect width="108" height="108" fill="#121016"/><path stroke="#E0A43A" stroke-width="7" stroke-linecap="round" fill="none" d="M32,32 L76,76 M76,32 C70,40 64,40 60,46 C56,52 52,56 48,62 C44,68 38,68 32,76"/></svg>
+      </div>
+      <h3>2. X ondulata</h3>
+      <p>Monogramma: una X con un tratto dritto e uno a onda, attraversata da una forma d'onda. Riconoscibile e personale.</p>
+    </div>
+
+    <!-- 3 -->
+    <div class="card">
+      <div class="shapes">
+        <svg class="round" width="120" height="120" viewBox="0 0 108 108"><rect width="108" height="108" fill="#1F4E5A"/><path fill="#F2E6CF" d="M36,50 L72,50 L67,80 Q66,84 62,84 L46,84 Q42,84 41,80 Z"/><ellipse cx="54" cy="50" rx="18" ry="4.5" fill="#D9C9A8"/><path stroke="#F2B35C" stroke-width="3.2" stroke-linecap="round" fill="none" d="M46,42 Q44,36 48,31 M54,42 Q52,33 57,26 M62,42 Q60,36 64,31"/></svg>
+        <svg class="squircle" width="84" height="84" viewBox="0 0 108 108"><rect width="108" height="108" fill="#1F4E5A"/><path fill="#F2E6CF" d="M36,50 L72,50 L67,80 Q66,84 62,84 L46,84 Q42,84 41,80 Z"/><ellipse cx="54" cy="50" rx="18" ry="4.5" fill="#D9C9A8"/><path stroke="#F2B35C" stroke-width="3.2" stroke-linecap="round" fill="none" d="M46,42 Q44,36 48,31 M54,42 Q52,33 57,26 M62,42 Q60,36 64,31"/></svg>
+        <svg class="round small" viewBox="0 0 108 108"><rect width="108" height="108" fill="#1F4E5A"/><path fill="#F2E6CF" d="M36,50 L72,50 L67,80 Q66,84 62,84 L46,84 Q42,84 41,80 Z"/><path stroke="#F2B35C" stroke-width="4" stroke-linecap="round" fill="none" d="M46,42 Q44,36 48,31 M54,42 Q52,33 57,26 M62,42 Q60,36 64,31"/></svg>
+      </div>
+      <h3>3. Secchio che suona</h3>
+      <p>Il «bucket» S3 da cui escono onde sonore. Racconta cosa fa l'app; ottanio e crema, colori meno comuni.</p>
+    </div>
+
+    <!-- 4 -->
+    <div class="card">
+      <div class="shapes">
+        <svg class="round" width="120" height="120" viewBox="0 0 108 108"><rect width="108" height="108" fill="#B5543A"/><circle cx="54" cy="54" r="24" fill="#2A2420"/><circle cx="54" cy="54" r="19" fill="none" stroke="#4A403A" stroke-width="1"/><circle cx="54" cy="54" r="14" fill="none" stroke="#4A403A" stroke-width="1"/><circle cx="54" cy="54" r="7" fill="#F4EFE6"/><circle cx="54" cy="54" r="1.8" fill="#2A2420"/><path fill="#F4EFE6" d="M62,74 a7,7 0 0 1 2,-13.6 a9,9 0 0 1 17,1.6 a6,6 0 0 1 1,12 Z"/></svg>
+        <svg class="squircle" width="84" height="84" viewBox="0 0 108 108"><rect width="108" height="108" fill="#B5543A"/><circle cx="54" cy="54" r="24" fill="#2A2420"/><circle cx="54" cy="54" r="19" fill="none" stroke="#4A403A" stroke-width="1"/><circle cx="54" cy="54" r="14" fill="none" stroke="#4A403A" stroke-width="1"/><circle cx="54" cy="54" r="7" fill="#F4EFE6"/><circle cx="54" cy="54" r="1.8" fill="#2A2420"/><path fill="#F4EFE6" d="M62,74 a7,7 0 0 1 2,-13.6 a9,9 0 0 1 17,1.6 a6,6 0 0 1 1,12 Z"/></svg>
+        <svg class="round small" viewBox="0 0 108 108"><rect width="108" height="108" fill="#B5543A"/><circle cx="54" cy="54" r="24" fill="#2A2420"/><circle cx="54" cy="54" r="7" fill="#F4EFE6"/><path fill="#F4EFE6" d="M62,74 a7,7 0 0 1 2,-13.6 a9,9 0 0 1 17,1.6 a6,6 0 0 1 1,12 Z"/></svg>
+      </div>
+      <h3>4. Disco e nuvola</h3>
+      <p>Un vinile con una piccola nuvola: la collezione che sta altrove. Terracotta e crema, tono caldo e analogico.</p>
+    </div>
+
+    <!-- 5 -->
+    <div class="card">
+      <div class="shapes">
+        <svg class="round" width="120" height="120" viewBox="0 0 108 108"><rect width="108" height="108" fill="#E0A43A"/><path fill="#3B2A5C" d="M30,40 Q30,36 34,36 L48,36 L53,41 L74,41 Q78,41 78,45 L78,72 Q78,76 74,76 L34,76 Q30,76 30,72 Z"/><path fill="#E0A43A" d="M49,49 L65,58.5 L49,68 Z"/></svg>
+        <svg class="squircle" width="84" height="84" viewBox="0 0 108 108"><rect width="108" height="108" fill="#E0A43A"/><path fill="#3B2A5C" d="M30,40 Q30,36 34,36 L48,36 L53,41 L74,41 Q78,41 78,45 L78,72 Q78,76 74,76 L34,76 Q30,76 30,72 Z"/><path fill="#E0A43A" d="M49,49 L65,58.5 L49,68 Z"/></svg>
+        <svg class="round small" viewBox="0 0 108 108"><rect width="108" height="108" fill="#E0A43A"/><path fill="#3B2A5C" d="M30,40 Q30,36 34,36 L48,36 L53,41 L74,41 Q78,41 78,45 L78,72 Q78,76 74,76 L34,76 Q30,76 30,72 Z"/><path fill="#E0A43A" d="M49,49 L65,58.5 L49,68 Z"/></svg>
+      </div>
+      <h3>5. Cartella che suona</h3>
+      <p>Una cartella con il tasto play: la funzione principale, «suona questa cartella». Semplicissima, si legge anche piccolissima.</p>
+    </div>
+  </div>
+
+  <div class="homescreen" title="Come appaiono tra altre icone">
+    <svg viewBox="0 0 108 108"><rect width="108" height="108" fill="#3B2A5C"/><path fill="#E0A43A" d="M48,34 L70,30 L70,62 A7,6 0 1,1 66,56.5 L66,40 L52,42.5 L52,66 A7,6 0 1,1 48,60.5 Z"/></svg>
+    <svg viewBox="0 0 108 108"><rect width="108" height="108" fill="#121016"/><path stroke="#E0A43A" stroke-width="7" stroke-linecap="round" fill="none" d="M32,32 L76,76 M76,32 C70,40 64,40 60,46 C56,52 52,56 48,62 C44,68 38,68 32,76"/></svg>
+    <svg viewBox="0 0 108 108"><rect width="108" height="108" fill="#1F4E5A"/><path fill="#F2E6CF" d="M36,50 L72,50 L67,80 Q66,84 62,84 L46,84 Q42,84 41,80 Z"/><path stroke="#F2B35C" stroke-width="4" stroke-linecap="round" fill="none" d="M46,42 Q44,36 48,31 M54,42 Q52,33 57,26 M62,42 Q60,36 64,31"/></svg>
+    <svg viewBox="0 0 108 108"><rect width="108" height="108" fill="#B5543A"/><circle cx="54" cy="54" r="24" fill="#2A2420"/><circle cx="54" cy="54" r="7" fill="#F4EFE6"/><path fill="#F4EFE6" d="M62,74 a7,7 0 0 1 2,-13.6 a9,9 0 0 1 17,1.6 a6,6 0 0 1 1,12 Z"/></svg>
+    <svg viewBox="0 0 108 108"><rect width="108" height="108" fill="#E0A43A"/><path fill="#3B2A5C" d="M30,40 Q30,36 34,36 L48,36 L53,41 L74,41 Q78,41 78,45 L78,72 Q78,76 74,76 L34,76 Q30,76 30,72 Z"/><path fill="#E0A43A" d="M49,49 L65,58.5 L49,68 Z"/></svg>
+  </div>
+
+  <h2>Interfacce</h2>
+  <p class="lead">Stessa cartella, stesso brano in riproduzione. I nomi sono di esempio.</p>
+  <div class="grid phones">
+
+    <div>
+      <div class="phone a">
+        <div class="status"><span>10:24</span><span>▲ ▮</span></div>
+        <div class="bar"><span>Xena</span><span>⋮</span></div>
+        <div class="path">musica / Jazz / Miles Davis / Kind of Blue</div>
+        <div class="btn">SUONA QUESTA CARTELLA</div>
+        <ul>
+          <li>📁&nbsp; Bonus</li>
+          <li>♪&nbsp; 01 So What.flac</li>
+          <li class="on">♪&nbsp; 02 Freddie Freeloader.flac</li>
+          <li>♪&nbsp; 03 Blue in Green.flac</li>
+          <li>♪&nbsp; 04 All Blues.flac</li>
+          <li>♪&nbsp; 05 Flamenco Sketches.flac</li>
+        </ul>
+        <div class="mini"><span class="t">02 Freddie Freeloader</span><span>⏮</span><span>⏸</span><span>⏭</span></div>
+      </div>
+      <div class="caption"><b>A. Essenziale</b><span>Quella della versione 0.1: elenco semplice, barra in basso. Lavoro aggiuntivo minimo.</span></div>
+    </div>
+
+    <div>
+      <div class="phone b">
+        <div class="status"><span>10:24</span><span>▲ ▮</span></div>
+        <div class="head">
+          <div class="crumbs"><span>musica</span><span>Jazz</span><span>Miles Davis</span></div>
+          <h4>Kind of Blue</h4>
+          <div class="sub">5 brani · 1 cartella</div>
+        </div>
+        <div class="play">▶</div>
+        <ul>
+          <li class="folder"><span class="n">▸</span>Bonus</li>
+          <li><span class="n">1</span>So What<span class="d">FLAC</span></li>
+          <li class="on"><span class="n">♪</span>Freddie Freeloader<span class="d">FLAC</span></li>
+          <li><span class="n">3</span>Blue in Green<span class="d">FLAC</span></li>
+          <li><span class="n">4</span>All Blues<span class="d">FLAC</span></li>
+          <li><span class="n">5</span>Flamenco Sketches<span class="d">FLAC</span></li>
+        </ul>
+        <div class="mini"><div class="row"><span class="t">Freddie Freeloader</span><span>⏮</span><span>⏸</span><span>⏭</span></div><div class="prog"><i></i></div></div>
+      </div>
+      <div class="caption"><b>B. Scuro</b><span>Nome della cartella grande, percorso a pillole toccabili, tasto play rotondo, numeri al posto dell'estensione, barra di avanzamento.</span></div>
+    </div>
+
+    <div>
+      <div class="phone c">
+        <div class="status"><span>10:24</span><span>▲ ▮</span></div>
+        <div class="bar"><b>XENA</b><span>⋮</span></div>
+        <div class="path">musica / Jazz</div>
+        <div class="tiles">
+          <div class="tile" style="background:#B5543A"><span class="ini">M</span>Miles Davis<small>12 album</small></div>
+          <div class="tile" style="background:#1F4E5A"><span class="ini">C</span>Chet Baker<small>7 album</small></div>
+          <div class="tile" style="background:#3B2A5C"><span class="ini">B</span>Bill Evans<small>9 album</small></div>
+          <div class="tile" style="background:#6E7F3A"><span class="ini">O</span>Ornette Coleman<small>5 album</small></div>
+        </div>
+        <div class="mini"><span class="sq"></span><span class="t">Freddie Freeloader · Kind of Blue</span><span>⏸</span><span>⏭</span></div>
+      </div>
+      <div class="caption"><b>C. Copertine</b><span>Cartelle come riquadri colorati con l'iniziale (più avanti si potrebbe usare cover.jpg se c'è). Più vistosa; per ogni cartella servirebbe un conteggio in più.</span></div>
+    </div>
+  </div>
+
+  <div class="note">
+    <b>Note</b>
+    <ul>
+      <li>Ogni icona può cambiare palette: per esempio la 2 in viola e ambra, o la 5 in ottanio.</li>
+      <li>L'interfaccia B costa poco più della A. La C richiede di contare il contenuto di ogni sottocartella (una richiesta in più al bucket per cartella), quindi è più lenta nelle cartelle grandi.</li>
+      <li>Le copertine vere (cover.jpg nella cartella) sono fuori dalla prima versione: le aggiungo solo se lo chiedi.</li>
+    </ul>
+  </div>
+</main>
+</body>
+</html>
