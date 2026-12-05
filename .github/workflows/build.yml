@@ -63,7 +63,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           name: Xena ${{ github.ref_name }}
-          body: APK da installare sul telefono.
+          body: APK to install on your phone.
           files: Xena.apk
           make_latest: true
 
