@@ -80,3 +80,19 @@ class ListingTest {
         assertEquals("01 So What", Library.title("01 So What.flac"))
     }
 }
+
+class BucketsTest {
+    @Test
+    fun parsesBucketNames() {
+        val xml = """<?xml version="1.0" encoding="UTF-8"?>
+<ListAllMyBucketsResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/">
+  <Owner><ID>abc</ID><DisplayName>utente</DisplayName></Owner>
+  <Buckets>
+    <Bucket><Name>musica</Name><CreationDate>2026-01-01T00:00:00.000Z</CreationDate></Bucket>
+    <Bucket><Name>foto</Name><CreationDate>2026-01-02T00:00:00.000Z</CreationDate></Bucket>
+  </Buckets>
+</ListAllMyBucketsResult>""".toByteArray()
+        assertEquals(listOf("musica", "foto"), S3Client.parseBuckets(xml))
+    }
+
+}

@@ -4,10 +4,10 @@ Lettore musicale per Android che ascolta in streaming una collezione personale c
 
 Licenza: GPL-3.0-or-later (vedi `LICENSE`). Repository privato.
 
-## Cosa fa (versione 0.1)
+## Cosa fa (versione 0.2)
 
-- **Impostazioni:** endpoint, regione, bucket, cartella iniziale, access key e secret key, a mano oppure importando un file `rclone.conf` (sezioni `type = s3`; il bucket va scritto a mano). Dopo l'importazione propone di eliminare il file, che contiene le chiavi in chiaro. Pulsante «Prova la connessione».
-- **Navigazione per cartelle** del bucket, con ordinamento naturale (`2 - …` prima di `10 - …`). Mostra solo mp3, flac, m4a, ogg, opus e wav; ignora file nascosti e `._*` di macOS.
+- **Impostazioni:** endpoint, regione, bucket, cartella iniziale, access key e secret key, a mano oppure importando un file `rclone.conf` (sezioni `type = s3`). Il bucket si sceglie da un menu a tendina con «Elenco» (`ListBuckets`; dopo l'importazione parte da solo) o si scrive a mano, se le chiavi non possono elencare i bucket. Dopo l'importazione propone di eliminare il file, che contiene le chiavi in chiaro. Pulsante «Prova la connessione».
+- **Navigazione per cartelle** del bucket: si scende toccando una cartella, si sale con la riga «⬆ Cartella superiore», con il tasto indietro o con le pillole del percorso; l'app riparte dall'ultima cartella aperta; toccando il titolo nel lettore si apre la cartella del brano in corso. Ordinamento naturale (`2 - …` prima di `10 - …`). Mostra solo mp3, flac, m4a, ogg, opus e wav; ignora file nascosti e `._*` di macOS.
 - **Suona questa cartella:** tutti i brani in ordine; toccando un brano parte da lì e prosegue.
 - **Riproduzione in background** con controlli nella notifica e sulla schermata di blocco; pausa se si staccano le cuffie.
 

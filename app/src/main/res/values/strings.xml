@@ -11,6 +11,8 @@
     <string name="endpoint">Endpoint</string>
     <string name="region">Regione</string>
     <string name="bucket">Bucket</string>
+    <string name="fetch_buckets">Elenco</string>
+    <string name="up">Cartella superiore</string>
     <string name="root">Cartella iniziale (facoltativa)</string>
     <string name="access_key">Access key</string>
     <string name="secret_key">Secret key</string>

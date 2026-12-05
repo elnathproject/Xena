@@ -27,8 +27,14 @@
 
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:labelFor="@+id/bucket" android:text="@string/bucket" />
-        <EditText android:id="@+id/bucket" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:importantForAutofill="no" android:inputType="text" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:gravity="center_vertical" android:orientation="horizontal">
+            <AutoCompleteTextView android:id="@+id/bucket" android:layout_width="0dp" android:layout_height="wrap_content"
+                android:layout_weight="1" android:completionThreshold="1"
+                android:importantForAutofill="no" android:inputType="text" />
+            <Button android:id="@+id/fetch_buckets" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="@string/fetch_buckets" />
+        </LinearLayout>
 
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:labelFor="@+id/root" android:text="@string/root" />

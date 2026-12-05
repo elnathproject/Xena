@@ -80,6 +80,17 @@ class S3Client(
         return parseListPage(get(signedUrl(bucketPath(), params, 300)))
     }
 
+    /**
+     * Bucket visibili con queste chiavi (ListBuckets), in ordine alfabetico. Le chiavi limitate a un
+     * solo bucket di solito non hanno questo permesso: in quel caso arriva un S3Exception (403).
+     */
+    fun listBuckets(): List<String> {
+        val url = "https://${cfg.host}/?" + SigV4.presignQuery(
+            "GET", cfg.host, "/", emptyMap(), cfg.accessKey, cfg.secretKey, cfg.region, "s3", clock(), 300,
+        )
+        return parseBuckets(get(url)).sortedWith(String.CASE_INSENSITIVE_ORDER)
+    }
+
     /** Elenco completo di una cartella: segue la paginazione oltre i 1000 elementi. */
     fun list(prefix: String): Listing {
         val folders = mutableListOf<String>()
@@ -193,6 +204,19 @@ class S3Client(
                 }
             }
             return ListPage(folders, files, if (truncated) token else null)
+        }
+
+        /** Nomi dei bucket da una risposta ListAllMyBucketsResult. */
+        fun parseBuckets(xml: ByteArray): List<String> {
+            val root = try {
+                parse(xml)
+            } catch (e: Exception) {
+                throw S3Exception("Risposta del server non leggibile.")
+            }
+            return root.children().filter { it.name() == "Buckets" }
+                .flatMap { it.children() }
+                .filter { it.name() == "Bucket" }
+                .mapNotNull { it.childText("Name")?.trim()?.takeIf { n -> n.isNotEmpty() } }
         }
 
         fun parseErrorCode(xml: ByteArray): String? = try {

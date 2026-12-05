@@ -8,6 +8,8 @@ import android.app.AlertDialog
 import android.net.Uri
 import android.os.Bundle
 import android.provider.DocumentsContract
+import android.widget.ArrayAdapter
+import android.widget.AutoCompleteTextView
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
@@ -22,6 +24,7 @@ import com.ciccarelli.xena.data.RcloneConf
 import com.ciccarelli.xena.data.RcloneRemote
 import com.ciccarelli.xena.s3.S3Client
 import com.ciccarelli.xena.s3.S3Config
+import com.ciccarelli.xena.s3.S3Exception
 import java.io.IOException
 import java.util.concurrent.Executors
 
@@ -29,7 +32,7 @@ import java.util.concurrent.Executors
 class SettingsActivity : ComponentActivity() {
     private lateinit var endpoint: EditText
     private lateinit var region: EditText
-    private lateinit var bucket: EditText
+    private lateinit var bucket: AutoCompleteTextView
     private lateinit var root: EditText
     private lateinit var accessKey: EditText
     private lateinit var secretKey: EditText
@@ -65,6 +68,8 @@ class SettingsActivity : ComponentActivity() {
         }
 
         findViewById<Button>(R.id.import_conf).setOnClickListener { pickConf.launch(arrayOf("*/*")) }
+        findViewById<Button>(R.id.fetch_buckets).setOnClickListener { fetchBuckets() }
+        bucket.setOnClickListener { showBuckets() }
         findViewById<Button>(R.id.test).setOnClickListener { test() }
         findViewById<Button>(R.id.save).setOnClickListener { save() }
     }
@@ -88,7 +93,7 @@ class SettingsActivity : ComponentActivity() {
     private fun missing(c: S3Config) = when {
         c.host.isEmpty() -> "Manca l'endpoint."
         c.region.isEmpty() -> "Manca la regione."
-        c.bucket.isEmpty() -> "Manca il bucket (il file rclone.conf non lo contiene: va scritto a mano)."
+        c.bucket.isEmpty() -> "Manca il bucket: sceglilo con «Elenco» o scrivilo a mano."
         c.accessKey.isEmpty() -> "Manca l'access key."
         c.secretKey.isEmpty() -> "Manca la secret key."
         else -> null
@@ -109,6 +114,55 @@ class SettingsActivity : ComponentActivity() {
             }
             runOnUiThread { result.text = msg }
         }
+    }
+
+    /** Chiede a Cubbit i bucket visibili con queste chiavi e li mostra nel menu a tendina. */
+    private fun fetchBuckets() {
+        val c = current()
+        val miss = when {
+            c.host.isEmpty() -> "Manca l'endpoint."
+            c.region.isEmpty() -> "Manca la regione."
+            c.accessKey.isEmpty() || c.secretKey.isEmpty() -> "Servono access key e secret key per elencare i bucket."
+            else -> null
+        }
+        if (miss != null) { result.text = miss; return }
+        result.text = "Cerco i bucket…"
+        io.execute {
+            val names = try {
+                Result.success(S3Client(c).listBuckets())
+            } catch (e: S3Exception) {
+                Result.failure(
+                    if (e.httpCode == 403 && e.s3Code != "InvalidAccessKeyId" && e.s3Code != "SignatureDoesNotMatch") {
+                        S3Exception("Queste chiavi non hanno il permesso di elencare i bucket: scrivi il nome a mano.")
+                    } else e,
+                )
+            } catch (e: IOException) {
+                Result.failure(e)
+            }
+            runOnUiThread {
+                names.onFailure { result.text = it.message }
+                names.onSuccess { list ->
+                    when {
+                        list.isEmpty() -> result.text = "Nessun bucket visibile con queste chiavi."
+                        list.size == 1 && bucket.text.isBlank() -> {
+                            bucket.setText(list[0])
+                            result.text = "Bucket trovato: «${list[0]}». Controlla i dati e salva."
+                        }
+                        else -> {
+                            bucket.setAdapter(ArrayAdapter(this, android.R.layout.simple_dropdown_item_1line, list))
+                            result.text = "${list.size} bucket trovati: sceglilo dal menu."
+                            showBuckets()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /** Menu a tendina con tutti i bucket, senza filtrarli sul testo già scritto. */
+    private fun showBuckets() {
+        val adapter = bucket.adapter as? ArrayAdapter<*> ?: return
+        adapter.filter.filter(null) { bucket.showDropDown() }
     }
 
     private fun save() {
@@ -148,7 +202,8 @@ class SettingsActivity : ComponentActivity() {
         accessKey.setText(r.accessKey)
         secretKey.setText(r.secretKey)
         result.text = "Importata la configurazione «${r.name}». " +
-            (if (bucket.text.isBlank()) "Scrivi il nome del bucket, poi salva." else "Controlla i dati e salva.")
+            (if (bucket.text.isBlank()) "Cerco i bucket…" else "Controlla i dati e salva.")
+        if (bucket.text.isBlank()) fetchBuckets()
         AlertDialog.Builder(this)
             .setTitle("Eliminare il file?")
             .setMessage("Il file rclone.conf contiene le chiavi in chiaro. Ora che sono nell'app conviene eliminarlo dal telefono.")

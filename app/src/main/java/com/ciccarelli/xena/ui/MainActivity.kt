@@ -70,6 +70,11 @@ class MainActivity : ComponentActivity() {
     private var settingsOpened = false
     private val adapter = EntryAdapter()
 
+    private companion object {
+        /** Riga «Cartella superiore» in cima all'elenco. */
+        val UP = Any()
+    }
+
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private val controller: MediaController?
         get() = controllerFuture?.takeIf { it.isDone }?.let { runCatching { it.get() }.getOrNull() }
@@ -99,8 +104,18 @@ class MainActivity : ComponentActivity() {
 
         listView.adapter = adapter
         listView.setOnItemClickListener { _, _, position, _ ->
-            val folders = content.folders
-            if (position < folders.size) open(folders[position].prefix) else playFrom(position - folders.size)
+            when (val item = adapter.getItem(position)) {
+                UP -> open(Library.parent(prefix))
+                is Library.Folder -> open(item.prefix)
+                is Library.Track -> playFrom(content.tracks.indexOf(item))
+            }
+        }
+        // toccando il titolo del brano si apre la cartella da cui sta suonando
+        nowPlaying.setOnClickListener {
+            val key = controller?.currentMediaItem?.mediaId ?: return@setOnClickListener
+            val folder = Library.parent(key)
+            val root = config?.root ?: ""
+            if (folder.startsWith(root) && folder != prefix) open(folder)
         }
         playFolder.setOnClickListener { playFrom(0) }
         findViewById<Button>(R.id.previous).setOnClickListener { controller?.seekToPreviousMediaItem() }
@@ -110,7 +125,7 @@ class MainActivity : ComponentActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 val root = config?.root ?: ""
-                if (prefix.length > root.length) open(Library.parent(prefix)) else finish()
+                if (canGoUp()) open(Library.parent(prefix)) else finish()
             }
         })
     }
@@ -134,6 +149,11 @@ class MainActivity : ComponentActivity() {
         }
         val changed = cfg != config
         config = cfg
+        if (changed && prefix.isEmpty()) {
+            // riparte dall'ultima cartella aperta con questo bucket, se è ancora dentro la cartella iniziale
+            val last = uiPrefs.getString("lastPrefix", null)
+            if (last != null && uiPrefs.getString("lastBucket", null) == cfg.bucket) prefix = last
+        }
         if (changed && !prefix.startsWith(cfg.root)) prefix = cfg.root
         if (changed || content.folders.isEmpty() && content.tracks.isEmpty()) load()
         connectController()
@@ -168,8 +188,14 @@ class MainActivity : ComponentActivity() {
 
     private fun open(newPrefix: String) {
         prefix = newPrefix
+        config?.let { uiPrefs.edit().putString("lastPrefix", newPrefix).putString("lastBucket", it.bucket).apply() }
         load()
     }
+
+    private val uiPrefs by lazy { getSharedPreferences("xena_ui", MODE_PRIVATE) }
+
+    /** Si può salire solo fino alla cartella iniziale scelta nelle impostazioni. */
+    private fun canGoUp() = prefix.length > (config?.root ?: "").length
 
     private fun load() {
         val cfg = config ?: return
@@ -339,10 +365,16 @@ class MainActivity : ComponentActivity() {
 
     /** Righe: cartelle con «▸» ambra, brani numerati con il formato a destra, brano in corso evidenziato. */
     private inner class EntryAdapter : BaseAdapter() {
-        override fun getCount() = content.folders.size + content.tracks.size
-        override fun getItem(position: Int): Any =
-            if (position < content.folders.size) content.folders[position]
-            else content.tracks[position - content.folders.size]
+        private fun up() = if (canGoUp()) 1 else 0 // anche durante il caricamento o dopo un errore
+        override fun getCount() = up() + content.folders.size + content.tracks.size
+        override fun getItem(position: Int): Any {
+            val p = position - up()
+            return when {
+                p < 0 -> UP
+                p < content.folders.size -> content.folders[p]
+                else -> content.tracks[p - content.folders.size]
+            }
+        }
         override fun getItemId(position: Int) = position.toLong()
 
         override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
@@ -354,6 +386,14 @@ class MainActivity : ComponentActivity() {
             val faint = getColor(R.color.xena_faint)
             val accent = getColor(R.color.xena_accent)
             when (val item = getItem(position)) {
+                UP -> {
+                    marker.text = "⬆"
+                    marker.setTextColor(accent)
+                    name.text = getString(R.string.up)
+                    name.setTextColor(getColor(R.color.xena_muted))
+                    format.text = Library.folderName(Library.parent(prefix)).ifEmpty { config?.bucket.orEmpty() }
+                    v.background = null
+                }
                 is Library.Folder -> {
                     marker.text = "▸"
                     marker.setTextColor(accent)
@@ -364,7 +404,7 @@ class MainActivity : ComponentActivity() {
                 }
                 is Library.Track -> {
                     val playing = controller?.currentMediaItem?.mediaId == item.key
-                    marker.text = if (playing) "♪" else (position - content.folders.size + 1).toString()
+                    marker.text = if (playing) "♪" else (content.tracks.indexOf(item) + 1).toString()
                     marker.setTextColor(if (playing) accent else faint)
                     name.text = Library.title(item.name)
                     name.setTextColor(if (playing) getColor(R.color.xena_accent_light) else text)
