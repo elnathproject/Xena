@@ -1,9 +1,16 @@
 /*
- * Xena: lettore musicale Android per un bucket S3.
+ * Xena: lettore musicale Android per S3 e WebDAV.
  * Copyright (C) 2026 Alessandro Ciccarelli. GPL-3.0-or-later: vedi il file LICENSE.
  */
 package com.ciccarelli.xena.s3
 
+import com.ciccarelli.xena.source.Listing
+import com.ciccarelli.xena.source.MusicSource
+import com.ciccarelli.xena.source.Playable
+import com.ciccarelli.xena.source.RemoteFile
+import com.ciccarelli.xena.source.SourceConfig
+import com.ciccarelli.xena.source.SourceException
+import com.ciccarelli.xena.source.normalizePrefix
 import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.net.ConnectException
@@ -26,33 +33,37 @@ data class S3Config(
     val accessKey: String,
     val secretKey: String,
     val virtualHost: Boolean = false,
-) {
-    /** Host senza schema né barra finale: «https://s3.cubbit.eu/» diventa «s3.cubbit.eu». */
+) : SourceConfig {
+    /** Host senza schema né barra finale: «https://s3.example.com/» diventa «s3.example.com». */
     val host: String
         get() = endpoint.trim().removePrefix("https://").removePrefix("http://").trimEnd('/')
 
     /** Cartella iniziale come prefisso S3: vuota oppure «cartella/sottocartella/». */
-    val root: String
-        get() = rootPrefix.trim().trim('/').let { if (it.isEmpty()) "" else "$it/" }
+    override val root: String
+        get() = normalizePrefix(rootPrefix)
+
+    override val label: String
+        get() = bucket
+
+    override val id: String
+        get() = "s3:$host/$bucket"
+
+    override fun client() = S3Client(this)
 
     override fun toString() =
         "S3Config(endpoint=$endpoint, region=$region, bucket=$bucket, rootPrefix=$rootPrefix, virtualHost=$virtualHost)"
 }
 
-/** Errore con un messaggio in italiano da mostrare all'utente, senza chiavi né URL firmati. */
-class S3Exception(message: String, val httpCode: Int = 0, val s3Code: String? = null) : IOException(message)
-
-data class S3File(val key: String, val size: Long)
+/** Errore S3, con il codice d'errore restituito dal server (per esempio «AccessDenied»). */
+class S3Exception(message: String, httpCode: Int = 0, val s3Code: String? = null) : SourceException(message, httpCode)
 
 /** Una pagina di ListObjectsV2: sottocartelle (prefissi con la barra finale) e file. */
-data class ListPage(val folders: List<String>, val files: List<S3File>, val nextToken: String?)
-
-data class Listing(val folders: List<String>, val files: List<S3File>)
+data class ListPage(val folders: List<String>, val files: List<RemoteFile>, val nextToken: String?)
 
 class S3Client(
     private val cfg: S3Config,
     private val clock: () -> Instant = { Instant.now() },
-) {
+) : MusicSource {
     private val host = if (cfg.virtualHost) "${cfg.bucket}.${cfg.host}" else cfg.host
 
     private fun bucketPath() = if (cfg.virtualHost) "/" else "/" + SigV4.uriEncode(cfg.bucket)
@@ -73,6 +84,8 @@ class S3Client(
     fun presignedGet(key: String, expiresSeconds: Int = 3600): String =
         signedUrl(objectPath(key), emptyMap(), expiresSeconds)
 
+    override fun playable(key: String) = Playable(presignedGet(key))
+
     fun listPage(prefix: String, token: String? = null, maxKeys: Int? = null): ListPage {
         val params = linkedMapOf("list-type" to "2", "delimiter" to "/", "prefix" to prefix)
         if (token != null) params["continuation-token"] = token
@@ -92,9 +105,9 @@ class S3Client(
     }
 
     /** Elenco completo di una cartella: segue la paginazione oltre i 1000 elementi. */
-    fun list(prefix: String): Listing {
+    override fun list(prefix: String): Listing {
         val folders = mutableListOf<String>()
-        val files = mutableListOf<S3File>()
+        val files = mutableListOf<RemoteFile>()
         var token: String? = null
         var pages = 0
         do {
@@ -190,14 +203,14 @@ class S3Client(
                 throw S3Exception("Risposta del server non leggibile.")
             }
             val folders = mutableListOf<String>()
-            val files = mutableListOf<S3File>()
+            val files = mutableListOf<RemoteFile>()
             var truncated = false
             var token: String? = null
             for (el in root.children()) {
                 when (el.name()) {
                     "CommonPrefixes" -> el.childText("Prefix")?.let { folders += it }
                     "Contents" -> el.childText("Key")?.let { key ->
-                        files += S3File(key, el.childText("Size")?.trim()?.toLongOrNull() ?: 0L)
+                        files += RemoteFile(key, el.childText("Size")?.trim()?.toLongOrNull() ?: 0L)
                     }
                     "IsTruncated" -> truncated = el.textContent.trim().equals("true", ignoreCase = true)
                     "NextContinuationToken" -> token = el.textContent

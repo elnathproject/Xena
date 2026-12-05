@@ -35,9 +35,9 @@ class EncodingTest {
 
     @Test
     fun pathStyleObjectUrl() {
-        val cfg = S3Config("s3.cubbit.eu", "eu-west-1", "musica", "", "AK", "SK")
+        val cfg = S3Config("s3.example.com", "eu-west-1", "musica", "", "AK", "SK")
         val url = S3Client(cfg) { Instant.parse("2026-12-05T10:00:00Z") }.presignedGet("Album è/01 l'inizio.mp3")
-        assertTrue(url, url.startsWith("https://s3.cubbit.eu/musica/Album%20%C3%A8/01%20l%27inizio.mp3?X-Amz-Algorithm="))
+        assertTrue(url, url.startsWith("https://s3.example.com/musica/Album%20%C3%A8/01%20l%27inizio.mp3?X-Amz-Algorithm="))
         assertTrue(url.contains("X-Amz-Credential=AK%2F20261205%2Feu-west-1%2Fs3%2Faws4_request"))
     }
 }

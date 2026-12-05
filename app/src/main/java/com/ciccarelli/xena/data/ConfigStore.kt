@@ -1,5 +1,5 @@
 /*
- * Xena: lettore musicale Android per un bucket S3.
+ * Xena: lettore musicale Android per S3 e WebDAV.
  * Copyright (C) 2026 Alessandro Ciccarelli. GPL-3.0-or-later: vedi il file LICENSE.
  */
 package com.ciccarelli.xena.data
@@ -9,6 +9,8 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import com.ciccarelli.xena.s3.S3Config
+import com.ciccarelli.xena.source.SourceConfig
+import com.ciccarelli.xena.webdav.WebDavConfig
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -16,14 +18,20 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
- * Impostazioni salvate sul telefono. Access key e secret key sono cifrate con AES-GCM e una chiave
- * dell'Android Keystore, che non lascia mai il dispositivo; il resto è in chiaro.
+ * Impostazioni salvate sul telefono: una configurazione S3 e una WebDAV, più la scelta di quella in
+ * uso. Access key, secret key e password WebDAV sono cifrate con AES-GCM e una chiave dell'Android
+ * Keystore, che non lascia mai il dispositivo; il resto è in chiaro.
  * Scritto qui invece di usare androidx.security:security-crypto, che Google ha deprecato.
  */
 class ConfigStore(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("xena", Context.MODE_PRIVATE)
 
-    fun load(): S3Config? {
+    /** La sorgente in uso, o null se non è ancora configurata. Senza «type» (versioni ≤ 0.2) è S3. */
+    fun load(): SourceConfig? = if (activeType() == TYPE_WEBDAV) loadWebDav() else loadS3()
+
+    fun activeType(): String = prefs.getString("type", TYPE_S3) ?: TYPE_S3
+
+    fun loadS3(): S3Config? {
         val bucket = prefs.getString("bucket", null) ?: return null
         val access = decrypt(prefs.getString("access", null)) ?: return null
         val secret = decrypt(prefs.getString("secret", null)) ?: return null
@@ -38,8 +46,38 @@ class ConfigStore(context: Context) {
         )
     }
 
-    fun save(c: S3Config) {
+    fun loadWebDav(): WebDavConfig? {
+        val url = prefs.getString("davUrl", null) ?: return null
+        return WebDavConfig(
+            url = url,
+            user = prefs.getString("davUser", "").orEmpty(),
+            password = decrypt(prefs.getString("davPass", null)) ?: return null,
+            rootPrefix = prefs.getString("davRoot", "").orEmpty(),
+        )
+    }
+
+    /** Salva la configurazione e la rende quella in uso; l'altra resta salvata. */
+    fun save(c: SourceConfig) {
+        when (c) {
+            is S3Config -> saveS3(c)
+            is WebDavConfig -> saveWebDav(c)
+            else -> throw IllegalArgumentException("Sorgente sconosciuta.")
+        }
+    }
+
+    private fun saveWebDav(c: WebDavConfig) {
         prefs.edit()
+            .putString("type", TYPE_WEBDAV)
+            .putString("davUrl", c.url.trim())
+            .putString("davUser", c.user.trim())
+            .putString("davPass", encrypt(c.password))
+            .putString("davRoot", c.rootPrefix.trim())
+            .apply()
+    }
+
+    private fun saveS3(c: S3Config) {
+        prefs.edit()
+            .putString("type", TYPE_S3)
             .putString("endpoint", c.endpoint.trim())
             .putString("region", c.region.trim())
             .putString("bucket", c.bucket.trim())
@@ -83,9 +121,11 @@ class ConfigStore(context: Context) {
         }
     }
 
-    private companion object {
-        const val ALIAS = "xena-credenziali"
-        const val TRANSFORMATION = "AES/GCM/NoPadding"
-        const val IV_LENGTH = 12
+    companion object {
+        const val TYPE_S3 = "s3"
+        const val TYPE_WEBDAV = "webdav"
+        private const val ALIAS = "xena-credenziali"
+        private const val TRANSFORMATION = "AES/GCM/NoPadding"
+        private const val IV_LENGTH = 12
     }
 }

@@ -1,10 +1,10 @@
 /*
- * Xena: lettore musicale Android per un bucket S3.
+ * Xena: lettore musicale Android per S3 e WebDAV.
  * Copyright (C) 2026 Alessandro Ciccarelli. GPL-3.0-or-later: vedi il file LICENSE.
  */
 package com.ciccarelli.xena.data
 
-import com.ciccarelli.xena.s3.Listing
+import com.ciccarelli.xena.source.Listing
 import java.text.Normalizer
 
 /**
@@ -45,7 +45,7 @@ object NaturalOrder : Comparator<String> {
     }
 }
 
-/** Contenuto di una cartella del bucket, già filtrato e ordinato. */
+/** Contenuto di una cartella della sorgente, già filtrato e ordinato. */
 object Library {
     val AUDIO_EXTENSIONS = setOf("mp3", "flac", "m4a", "ogg", "opus", "wav")
 

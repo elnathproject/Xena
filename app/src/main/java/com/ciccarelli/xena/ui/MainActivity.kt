@@ -1,5 +1,5 @@
 /*
- * Xena: lettore musicale Android per un bucket S3.
+ * Xena: lettore musicale Android per S3 e WebDAV.
  * Copyright (C) 2026 Alessandro Ciccarelli. GPL-3.0-or-later: vedi il file LICENSE.
  */
 package com.ciccarelli.xena.ui
@@ -37,14 +37,13 @@ import com.ciccarelli.xena.R
 import com.ciccarelli.xena.data.ConfigStore
 import com.ciccarelli.xena.data.Library
 import com.ciccarelli.xena.playback.PlaybackService
-import com.ciccarelli.xena.s3.S3Client
-import com.ciccarelli.xena.s3.S3Config
+import com.ciccarelli.xena.source.SourceConfig
 import com.google.common.util.concurrent.ListenableFuture
 import java.io.IOException
 import java.util.concurrent.Executors
 
 /**
- * Navigazione per cartelle del bucket e controlli del lettore (interfaccia «B», scura):
+ * Navigazione per cartelle della sorgente (bucket S3 o server WebDAV) e controlli del lettore (interfaccia «B», scura):
  * percorso a pillole toccabili, nome della cartella grande, tasto play rotondo, brani numerati,
  * lettore in basso con barra di avanzamento.
  */
@@ -63,7 +62,7 @@ class MainActivity : ComponentActivity() {
 
     private val io = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
-    private var config: S3Config? = null
+    private var config: SourceConfig? = null
     private var prefix = ""
     private var content = Library.Content(emptyList(), emptyList(), 0)
     private var loadId = 0
@@ -140,7 +139,7 @@ class MainActivity : ComponentActivity() {
         val cfg = ConfigStore(this).load()
         if (cfg == null) {
             showHeader(null, "")
-            showStatus("Inserisci i dati di accesso al bucket dal menu ⋮ → Impostazioni.")
+            showStatus("Inserisci i dati di accesso dal menu ⋮ → Impostazioni.")
             if (!settingsOpened) {
                 settingsOpened = true // solo al primo avvio: tornando indietro non si riapre in ciclo
                 startActivity(Intent(this, SettingsActivity::class.java))
@@ -150,9 +149,9 @@ class MainActivity : ComponentActivity() {
         val changed = cfg != config
         config = cfg
         if (changed && prefix.isEmpty()) {
-            // riparte dall'ultima cartella aperta con questo bucket, se è ancora dentro la cartella iniziale
+            // riparte dall'ultima cartella aperta con questa sorgente, se è ancora dentro la cartella iniziale
             val last = uiPrefs.getString("lastPrefix", null)
-            if (last != null && uiPrefs.getString("lastBucket", null) == cfg.bucket) prefix = last
+            if (last != null && uiPrefs.getString("lastSource", null) == cfg.id) prefix = last
         }
         if (changed && !prefix.startsWith(cfg.root)) prefix = cfg.root
         if (changed || content.folders.isEmpty() && content.tracks.isEmpty()) load()
@@ -188,7 +187,7 @@ class MainActivity : ComponentActivity() {
 
     private fun open(newPrefix: String) {
         prefix = newPrefix
-        config?.let { uiPrefs.edit().putString("lastPrefix", newPrefix).putString("lastBucket", it.bucket).apply() }
+        config?.let { uiPrefs.edit().putString("lastPrefix", newPrefix).putString("lastSource", it.id).apply() }
         load()
     }
 
@@ -209,7 +208,7 @@ class MainActivity : ComponentActivity() {
         adapter.notifyDataSetChanged()
         io.execute {
             val result = try {
-                Result.success(Library.content(current, S3Client(cfg).list(current)))
+                Result.success(Library.content(current, cfg.client().list(current)))
             } catch (e: IOException) {
                 Result.failure(e)
             }
@@ -217,15 +216,15 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Pillole del percorso (dal bucket alla cartella corrente) e nome della cartella. */
-    private fun showHeader(cfg: S3Config?, p: String) {
+    /** Pillole del percorso (dalla radice della sorgente alla cartella corrente) e nome della cartella. */
+    private fun showHeader(cfg: SourceConfig?, p: String) {
         crumbs.removeAllViews()
         if (cfg == null) {
             titleView.text = getString(R.string.app_name)
             return
         }
         val segments = p.trimEnd('/').split('/').filter { it.isNotEmpty() }
-        val chips = mutableListOf(cfg.bucket to "")
+        val chips = mutableListOf(cfg.label to "")
         var acc = ""
         for (s in segments.dropLast(1)) {
             acc += "$s/"
@@ -242,7 +241,7 @@ class MainActivity : ComponentActivity() {
             crumbs.addView(chip)
         }
         crumbsScroll.post { crumbsScroll.fullScroll(View.FOCUS_RIGHT) }
-        titleView.text = segments.lastOrNull() ?: cfg.bucket
+        titleView.text = segments.lastOrNull() ?: cfg.label
     }
 
     private fun showStatus(text: String) {
@@ -289,7 +288,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         askNotificationPermission()
-        val album = Library.folderName(prefix).ifEmpty { config?.bucket.orEmpty() }
+        val album = Library.folderName(prefix).ifEmpty { config?.label.orEmpty() }
         val items = content.tracks.map {
             MediaItem.Builder()
                 .setMediaId(it.key)
@@ -341,7 +340,7 @@ class MainActivity : ComponentActivity() {
 
     private fun playbackError(e: PlaybackException) = when (e.errorCode) {
         PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS ->
-            "Il server ha rifiutato il brano: controlla chiavi e permessi."
+            "Il server ha rifiutato il brano: controlla credenziali e permessi."
         PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
         PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT ->
             "Rete non disponibile: il brano non si può caricare."
@@ -391,7 +390,7 @@ class MainActivity : ComponentActivity() {
                     marker.setTextColor(accent)
                     name.text = getString(R.string.up)
                     name.setTextColor(getColor(R.color.xena_muted))
-                    format.text = Library.folderName(Library.parent(prefix)).ifEmpty { config?.bucket.orEmpty() }
+                    format.text = Library.folderName(Library.parent(prefix)).ifEmpty { config?.label.orEmpty() }
                     v.background = null
                 }
                 is Library.Folder -> {

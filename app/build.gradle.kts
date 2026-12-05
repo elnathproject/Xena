@@ -5,7 +5,7 @@ plugins {
 
 // Firma fissa: la chiave arriva dai segreti del repository (XENA_KEYSTORE_BASE64, decodificata dal
 // workflow in un file indicato da XENA_KEYSTORE, e XENA_KEYSTORE_PASSWORD). Con la stessa chiave
-// ogni nuova versione si installa sopra la precedente, conservando impostazioni e chiavi S3.
+// ogni nuova versione si installa sopra la precedente, conservando le impostazioni.
 val releaseKeystore: String? = System.getenv("XENA_KEYSTORE")
 
 android {
@@ -16,8 +16,8 @@ android {
         applicationId = "com.ciccarelli.xena"
         minSdk = 26
         targetSdk = 34
-        versionCode = 3
-        versionName = "0.2.1"
+        versionCode = 4
+        versionName = "0.3.0"
     }
 
     signingConfigs {
@@ -52,5 +52,7 @@ dependencies {
     implementation("androidx.activity:activity-ktx:1.9.0")
     implementation("androidx.media3:media3-exoplayer:1.4.1")
     implementation("androidx.media3:media3-session:1.4.1")
+    // PROPFIND per WebDAV: HttpURLConnection di Android rifiuta i metodi che non conosce. Apache-2.0.
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
     testImplementation("junit:junit:4.13.2")
 }

@@ -1,29 +1,35 @@
 # Xena
 
-An Android music player that streams a personal music collection straight from an S3-compatible bucket (built for [Cubbit](https://www.cubbit.io/), works with any S3 service), with no server in between. Browse the bucket's folders and play a whole folder from start to finish, also with the screen off.
+An Android music player that streams a personal music collection straight from an S3-compatible bucket or a WebDAV server (Nextcloud, ownCloud, a NAS, `rclone serve webdav`…), with no server of its own in between. Browse the folders and play a whole folder from start to finish, also with the screen off.
 
 License: GPL-3.0-or-later (see `LICENSE`). The app's interface is in Italian.
 
 ## Why
 
-There was no free and open-source Android music player that talks to S3 directly. The alternatives tried before writing Xena all fell short: rclone-based apps play one track at a time and stop at the end of each track; serving the bucket over WebDAV to another player works but needs two apps and a server to start every time; popular players such as VLC or Musicolet do not read S3 or WebDAV at all.
+There was no free and open-source Android music player that talks to S3 directly. The alternatives tried before writing Xena all fell short: rclone-based apps play one track at a time and stop at the end of each track; serving the bucket over WebDAV to another player works but needs two apps and a server to start every time; popular players such as VLC or Musicolet do not read S3 or WebDAV at all. Xena reads both, so the same app works with an S3 bucket and with any WebDAV share.
 
-## Features (version 0.2)
+## Features (version 0.3)
 
-- **Settings:** endpoint, region, bucket, starting folder, access key and secret key, typed in or imported from an `rclone.conf` file (sections with `type = s3`). The bucket can be picked from a drop-down list fetched from the server (`ListBuckets`, run automatically after an import) or typed in by hand when the keys are not allowed to list buckets. After an import the app offers to delete the file, which holds the keys in clear text. A button tests the connection.
+- **Two kinds of source,** chosen at the top of the settings; both stay saved and switching back and forth needs no retyping:
+  - **S3:** endpoint, region, bucket, starting folder, access key and secret key. The bucket can be picked from a drop-down list fetched from the server (`ListBuckets`, run automatically after an import) or typed in by hand when the keys are not allowed to list buckets.
+  - **WebDAV:** address of the WebDAV folder (HTTPS only), user name, password and starting folder. For Nextcloud the address is `https://<server>/remote.php/dav/files/<user>/`.
+- **Import from `rclone.conf`:** sections with `type = s3` or `type = webdav` (the WebDAV password, which rclone stores obscured, is decoded). After an import the app offers to delete the file, which holds the credentials almost in clear text. A button tests the connection.
 - **Folder browsing:** tap a folder to open it; go up with the «Cartella superiore» row at the top of the list, the back button or the breadcrumb chips. The app reopens the last folder you visited. Tapping the title in the player opens the folder of the track that is playing. Names are sorted naturally (`2 - …` before `10 - …`), ignoring case and accents. Only mp3, flac, m4a, ogg, opus and wav files are listed; hidden files and macOS `._*` files are skipped.
 - **Play this folder:** all the tracks of the folder in order; tapping a track starts from it and carries on with the following ones.
 - **Background playback** with controls in the notification and on the lock screen; playback pauses when headphones are unplugged.
 
 ## How it works
 
-- **Listing:** `ListObjectsV2` with `delimiter=/`, following the pagination past 1000 items.
-- **Tracks:** presigned URLs (SigV4, `UNSIGNED-PAYLOAD`) created when each track is opened, by a Media3 `ResolvingDataSource`. A signature is valid for one hour, so it is always fresh, even during long listening sessions and on every seek.
+- **Sources:** both kinds sit behind one small interface (`source/Source.kt`): list a folder, give the address of a track. Keys are always relative to the root of the source, so browsing, sorting and playback do not depend on the protocol.
+- **S3 listing:** `ListObjectsV2` with `delimiter=/`, following the pagination past 1000 items.
+- **S3 tracks:** presigned URLs (SigV4, `UNSIGNED-PAYLOAD`) created when each track is opened, by a Media3 `ResolvingDataSource`. A signature is valid for one hour, so it is always fresh, even during long listening sessions and on every seek.
+- **WebDAV listing:** `PROPFIND` with `Depth: 1` (`webdav/WebDav.kt`), sent with OkHttp because Android's `HttpURLConnection` does not allow that method. Only the last segment of each `href` is used, so full URLs, absolute paths and relative paths all work; tested with responses in the style of Nextcloud, Apache and rclone.
+- **WebDAV tracks:** plain HTTPS reads with range requests and Basic authentication. The password travels only in the `Authorization` header added when the track is opened, never in the track URI. Plain `http://` is refused, so the password is never sent in clear text.
 - **SigV4 signing:** a small implementation of its own (`s3/SigV4.kt`) instead of the full AWS SDK, checked in the unit tests against the official AWS test vectors.
 - **Addressing:** path style (`https://endpoint/bucket/key`) by default, virtual-host style as an option. Keys are encoded segment by segment in UTF-8, so names with spaces, accents and apostrophes work.
-- **Credentials:** the keys are encrypted with AES-GCM and a key kept in the Android Keystore (`data/ConfigStore.kt`). They never appear in logs, error messages or `toString()`. Android backup is disabled.
-- **Network and privacy:** the app only contacts the configured endpoint, over HTTPS. No analytics, ads or third-party services.
-- **Dependencies:** AndroidX Media3 (ExoPlayer, MediaSession), AndroidX Core and Activity, all Apache-2.0.
+- **Credentials:** the S3 keys and the WebDAV password are encrypted with AES-GCM and a key kept in the Android Keystore (`data/ConfigStore.kt`). They never appear in logs, error messages or `toString()`. Android backup is disabled.
+- **Network and privacy:** the app only contacts the configured server, over HTTPS. No analytics, ads or third-party services.
+- **Dependencies:** AndroidX Media3 (ExoPlayer, MediaSession), AndroidX Core and Activity, OkHttp, all Apache-2.0.
 
 Requires Android 8.0 (API 26) or later.
 

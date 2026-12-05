@@ -86,7 +86,7 @@ class SigV4Test {
 
     @Test
     fun configToStringHidesKeys() {
-        val cfg = S3Config("s3.cubbit.eu", "eu-west-1", "musica", "", "TESTACCESSKEYSEGRETA", "segretissima")
+        val cfg = S3Config("s3.example.com", "eu-west-1", "musica", "", "TESTACCESSKEYSEGRETA", "segretissima")
         assertTrue(!cfg.toString().contains("TESTACCESSKEYSEGRETA") && !cfg.toString().contains("segretissima"))
     }
 }

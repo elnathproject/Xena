@@ -1,5 +1,5 @@
 /*
- * Xena: lettore musicale Android per un bucket S3.
+ * Xena: lettore musicale Android per S3 e WebDAV.
  * Copyright (C) 2026 Alessandro Ciccarelli. GPL-3.0-or-later: vedi il file LICENSE.
  */
 package com.ciccarelli.xena.playback
@@ -19,7 +19,6 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.ciccarelli.xena.data.ConfigStore
-import com.ciccarelli.xena.s3.S3Client
 import com.ciccarelli.xena.ui.MainActivity
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
@@ -29,9 +28,10 @@ import java.io.IOException
  * Riproduzione in background con ExoPlayer e una MediaSession: notifica e schermata di blocco con
  * play/pausa, avanti e indietro vengono da Media3.
  *
- * I brani in coda hanno un indirizzo interno «xena://obj?k=<chiave>»: l'URL firmato viene creato
- * solo quando ExoPlayer apre il file (ResolvingDataSource), così la firma è sempre fresca anche
- * dopo ore di ascolto di una cartella lunga, e a ogni ricerca nel brano o nuovo tentativo.
+ * I brani in coda hanno un indirizzo interno «xena://obj?k=<chiave>»: l'indirizzo vero viene
+ * creato solo quando ExoPlayer apre il file (ResolvingDataSource). Per S3 è un URL firmato, così la
+ * firma è sempre fresca anche dopo ore di ascolto e a ogni ricerca nel brano; per WebDAV è l'URL del
+ * file con l'intestazione Authorization, che non finisce mai nell'URI del brano.
  */
 @OptIn(UnstableApi::class)
 class PlaybackService : MediaSessionService() {
@@ -47,7 +47,8 @@ class PlaybackService : MediaSessionService() {
             if (spec.uri.scheme == SCHEME) {
                 val key = spec.uri.getQueryParameter("k") ?: throw IOException("Brano senza chiave.")
                 val cfg = ConfigStore(this).load() ?: throw IOException("Impostazioni mancanti.")
-                spec.withUri(Uri.parse(S3Client(cfg).presignedGet(key)))
+                val p = cfg.client().playable(key)
+                spec.withUri(Uri.parse(p.url)).withAdditionalHeaders(p.headers)
             } else {
                 spec
             }
@@ -72,7 +73,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     /**
-     * I brani arrivano dall'interfaccia con la sola chiave S3 come mediaId: l'indirizzo interno
+     * I brani arrivano dall'interfaccia con la sola chiave come mediaId: l'indirizzo interno
      * viene ricostruito qui, perché Media3 non garantisce di passare l'URI tra controller e sessione.
      */
     private class Callback : MediaSession.Callback {

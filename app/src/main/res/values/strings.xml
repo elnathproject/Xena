@@ -20,5 +20,12 @@
     <string name="import_conf">Importa rclone.conf</string>
     <string name="test">Prova la connessione</string>
     <string name="save">Salva</string>
-    <string name="keys_note">Le chiavi restano solo su questo telefono, cifrate. Meglio una coppia di chiavi in sola lettura, limitata al bucket della musica.</string>
+    <string name="keys_note">Le credenziali restano solo su questo telefono, cifrate. Meglio credenziali in sola lettura, limitate alla cartella della musica.</string>
+    <string name="type_s3">S3</string>
+    <string name="type_webdav">WebDAV</string>
+    <string name="endpoint_hint">s3.example.com</string>
+    <string name="dav_url">Indirizzo WebDAV (https)</string>
+    <string name="dav_url_hint">https://cloud.example.com/remote.php/dav/files/nome/</string>
+    <string name="dav_user">Nome utente</string>
+    <string name="dav_password">Password</string>
 </resources>

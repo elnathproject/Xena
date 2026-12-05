@@ -2,9 +2,9 @@ package com.ciccarelli.xena
 
 import com.ciccarelli.xena.data.Library
 import com.ciccarelli.xena.data.NaturalOrder
-import com.ciccarelli.xena.s3.Listing
+import com.ciccarelli.xena.source.Listing
 import com.ciccarelli.xena.s3.S3Client
-import com.ciccarelli.xena.s3.S3File
+import com.ciccarelli.xena.source.RemoteFile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -51,7 +51,7 @@ class ListingTest {
 
     @Test
     fun manyItemsAcrossPages() {
-        val files = (1..2500).map { S3File("Album/$it - brano.mp3", 1) }
+        val files = (1..2500).map { RemoteFile("Album/$it - brano.mp3", 1) }
         val c = Library.content("Album/", Listing(emptyList(), files))
         assertEquals(2500, c.tracks.size)
         assertEquals("1 - brano.mp3", c.tracks.first().name)

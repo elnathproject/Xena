@@ -22,7 +22,7 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v3
 
-      - name: Unit tests (SigV4 with the official AWS vectors, encoding, listing, rclone.conf)
+      - name: Unit tests (SigV4 with the official AWS vectors, encoding, listing, WebDAV, rclone.conf)
         run: ./gradlew testDebugUnitTest --no-daemon
 
       - name: Keep the test report
