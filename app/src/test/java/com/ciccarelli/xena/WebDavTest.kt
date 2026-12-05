@@ -12,7 +12,7 @@ import org.junit.Test
 class WebDavTest {
     private val cfg = WebDavConfig("https://cloud.example.com/remote.php/dav/files/ascolto", "ascolto", "segretissima", "")
 
-    /** Risposta nello stile di Nextcloud: prefisso «d:», href come percorsi assoluti codificati. */
+    /** Nextcloud-style response: «d:» prefix, hrefs as encoded absolute paths. */
     private val nextcloud = """<?xml version="1.0"?>
 <d:multistatus xmlns:d="DAV:" xmlns:s="http://sabredav.org/ns" xmlns:oc="http://owncloud.org/ns">
  <d:response><d:href>/remote.php/dav/files/ascolto/Jazz%20%26%20Blues/</d:href>
@@ -44,7 +44,7 @@ class WebDavTest {
         assertEquals(1, c.otherFiles)
     }
 
-    /** Stile Apache mod_dav / NAS: prefisso «D:», href come URL completi, radice del server. */
+    /** Apache mod_dav / NAS style: «D:» prefix, hrefs as full URLs, server root. */
     @Test
     fun parsesFullUrlHrefsAtRoot() {
         val xml = """<?xml version="1.0" encoding="utf-8"?>
@@ -58,7 +58,7 @@ class WebDavTest {
         assertEquals(listOf("01 intro.mp3"), l.files.map { it.key })
     }
 
-    /** Stile rclone serve webdav: nessun prefisso, href relativi o con caratteri non codificati. */
+    /** rclone serve webdav style: no prefix, relative hrefs or hrefs with unencoded characters. */
     @Test
     fun parsesDefaultNamespaceAndRelativeHrefs() {
         val xml = """<?xml version="1.0" encoding="UTF-8"?>

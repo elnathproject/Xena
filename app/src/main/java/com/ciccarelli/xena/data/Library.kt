@@ -1,6 +1,6 @@
 /*
- * Xena: lettore musicale Android per S3 e WebDAV.
- * Copyright (C) 2026 Elnath Project. GPL-3.0-or-later: vedi il file LICENSE.
+ * Xena: Android music player for S3 and WebDAV.
+ * Copyright (C) 2026 Elnath Project. GPL-3.0-or-later: see the LICENSE file.
  */
 package com.ciccarelli.xena.data
 
@@ -8,8 +8,8 @@ import com.ciccarelli.xena.source.Listing
 import java.text.Normalizer
 
 /**
- * Ordinamento «naturale»: «2 - …» prima di «10 - …», senza distinguere maiuscole e minuscole
- * né lettere accentate («è» si confronta come «e»).
+ * «Natural» order: «2 - …» before «10 - …», ignoring case and accents
+ * («è» compares as «e»).
  */
 object NaturalOrder : Comparator<String> {
     private fun fold(c: Char): Char =
@@ -45,7 +45,7 @@ object NaturalOrder : Comparator<String> {
     }
 }
 
-/** Contenuto di una cartella della sorgente, già filtrato e ordinato. */
+/** Content of a folder of the source, already filtered and sorted. */
 object Library {
     val AUDIO_EXTENSIONS = setOf("mp3", "flac", "m4a", "ogg", "opus", "wav")
 
@@ -53,12 +53,12 @@ object Library {
     data class Track(val key: String, val name: String, val size: Long)
     data class Content(val folders: List<Folder>, val tracks: List<Track>, val otherFiles: Int)
 
-    /** File e cartelle nascosti, compresi i «._*» che macOS crea sui dischi esterni. */
+    /** Hidden files and folders, including the «._*» files macOS writes on external drives. */
     fun isHidden(name: String) = name.startsWith(".")
 
     fun isAudio(name: String) = name.substringAfterLast('.', "").lowercase() in AUDIO_EXTENSIONS
 
-    /** Titolo da mostrare: il nome del file senza estensione. */
+    /** Title to show: the file name without its extension. */
     fun title(fileName: String) = fileName.substringBeforeLast('.', fileName)
 
     fun content(prefix: String, listing: Listing): Content {
@@ -70,16 +70,16 @@ object Library {
         val tracks = mutableListOf<Track>()
         for (f in listing.files) {
             val name = f.key.removePrefix(prefix)
-            if (name.isEmpty() || name.contains('/') || isHidden(name)) continue // segnaposto della cartella
+            if (name.isEmpty() || name.contains('/') || isHidden(name)) continue // folder placeholder
             if (isAudio(name)) tracks += Track(f.key, name, f.size) else other++
         }
         return Content(folders, tracks.sortedWith(compareBy(NaturalOrder) { it.name }), other)
     }
 
-    /** Nome dell'ultima cartella di un prefisso («A/B/» → «B»), o «» per la radice. */
+    /** Name of the last folder of a prefix («A/B/» → «B»), or «» for the root. */
     fun folderName(prefix: String) = prefix.trimEnd('/').substringAfterLast('/')
 
-    /** Prefisso della cartella superiore («A/B/» → «A/», «A/» → «»). */
+    /** Prefix of the parent folder («A/B/» → «A/», «A/» → «»). */
     fun parent(prefix: String): String {
         val p = prefix.trimEnd('/')
         val cut = p.lastIndexOf('/')

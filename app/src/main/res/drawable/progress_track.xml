@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Linea della barra di avanzamento del lettore: fondo e parte suonata, alta 3 dp
-     (minHeight e maxHeight della SeekBar), disegnata al centro dell'area di tocco. -->
+<!-- Line of the player's progress bar: background and played part, 3 dp high
+     (minHeight and maxHeight of the SeekBar), drawn in the middle of the touch area. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:id="@android:id/background">
         <shape>

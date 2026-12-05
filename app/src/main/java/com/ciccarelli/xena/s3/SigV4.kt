@@ -1,6 +1,6 @@
 /*
- * Xena: lettore musicale Android per S3 e WebDAV.
- * Copyright (C) 2026 Elnath Project. GPL-3.0-or-later: vedi il file LICENSE.
+ * Xena: Android music player for S3 and WebDAV.
+ * Copyright (C) 2026 Elnath Project. GPL-3.0-or-later: see the LICENSE file.
  */
 package com.ciccarelli.xena.s3
 
@@ -12,8 +12,8 @@ import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * Firma AWS Signature Version 4, scritta qui invece di usare l'SDK AWS (pesante).
- * Verificata nei test con i vettori ufficiali di AWS (SigV4TestSuite e documentazione S3).
+ * AWS Signature Version 4, written here instead of using the (heavy) AWS SDK.
+ * Checked in the tests against the official AWS vectors (SigV4 test suite and S3 documentation).
  */
 object SigV4 {
     const val ALGORITHM = "AWS4-HMAC-SHA256"
@@ -25,9 +25,9 @@ object SigV4 {
     fun amzDate(time: Instant): String = AMZ_DATE.format(time)
 
     /**
-     * Codifica di S3: restano invariati solo A-Z a-z 0-9 - . _ ~ (e la barra, se encodeSlash è
-     * false, per i percorsi); tutto il resto diventa %XX sui byte UTF-8, con esadecimale maiuscolo.
-     * Spazi, accenti e apostrofi nei nomi passano da qui, sia nell'URL sia nella firma.
+     * S3 encoding: only A-Z a-z 0-9 - . _ ~ stay as they are (and the slash, for paths, when
+     * encodeSlash is false); everything else becomes %XX on the UTF-8 bytes, in upper-case hex.
+     * Spaces, accents and apostrophes in names go through here, both in the URL and in the signature.
      */
     fun uriEncode(s: String, encodeSlash: Boolean = true): String {
         val sb = StringBuilder(s.length + 16)
@@ -69,7 +69,7 @@ object SigV4 {
         return hmac(kService, "aws4_request")
     }
 
-    /** Parametri codificati e ordinati per nome codificato, come vuole la stringa canonica. */
+    /** Parameters encoded and sorted by encoded name, as the canonical string requires. */
     fun canonicalQuery(params: Map<String, String>): String =
         params.entries
             .map { uriEncode(it.key) to uriEncode(it.value) }
@@ -90,9 +90,9 @@ object SigV4 {
     private fun hmacBytes(key: ByteArray, msg: String) = hmac(key, msg)
 
     /**
-     * Query string di un URL firmato (presigned): firma solo l'intestazione host, corpo non firmato
-     * (UNSIGNED-PAYLOAD). Il risultato contiene X-Amz-Credential (con l'access key) e la firma:
-     * l'URL completo non va mai scritto nei log né nei messaggi di errore.
+     * Query string of a presigned URL: signs only the host header, unsigned body
+     * (UNSIGNED-PAYLOAD). The result contains X-Amz-Credential (with the access key) and the
+     * signature: the full URL must never be written to logs or error messages.
      */
     fun presignQuery(
         method: String,
@@ -122,9 +122,9 @@ object SigV4 {
     }
 
     /**
-     * Intestazione Authorization per una richiesta firmata nelle intestazioni. L'app usa gli URL
-     * firmati; questa funzione serve a verificare il calcolo con i vettori di prova di AWS.
-     * headers: nomi in minuscolo, valori già normalizzati.
+     * Authorization header for a request signed in the headers. The app uses presigned URLs;
+     * this function is here to check the computation against the AWS test vectors.
+     * headers: lower-case names, values already normalised.
      */
     fun authorizationHeader(
         method: String,

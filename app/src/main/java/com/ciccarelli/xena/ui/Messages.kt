@@ -1,6 +1,6 @@
 /*
- * Xena: lettore musicale Android per S3 e WebDAV.
- * Copyright (C) 2026 Elnath Project. GPL-3.0-or-later: vedi il file LICENSE.
+ * Xena: Android music player for S3 and WebDAV.
+ * Copyright (C) 2026 Elnath Project. GPL-3.0-or-later: see the LICENSE file.
  */
 package com.ciccarelli.xena.ui
 
@@ -9,7 +9,7 @@ import com.ciccarelli.xena.R
 import com.ciccarelli.xena.source.Problem
 import com.ciccarelli.xena.source.SourceException
 
-/** Testo da mostrare per un errore, nella lingua del telefono (values/ e values-it/). */
+/** Text to show for an error, in the phone's language (values/ and values-it/). */
 fun Context.describe(e: Throwable): String {
     if (e !is SourceException) return getString(R.string.err_generic)
     val id = when (e.problem) {

@@ -7,8 +7,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
-    <!-- allowBackup=false: le chiavi sono cifrate con una chiave del Keystore che non viene
-         copiata nei backup, quindi un ripristino non potrebbe comunque leggerle. -->
+    <!-- allowBackup=false: the credentials are encrypted with a Keystore key that is not copied
+         into backups, so a restore could not read them anyway. -->
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"

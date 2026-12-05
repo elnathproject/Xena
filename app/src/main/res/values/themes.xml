@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Sempre scuro (proposta B). Le impostazioni tengono la barra del titolo. -->
+    <!-- Always dark (design B). The settings screen keeps the title bar. -->
     <style name="Theme.Xena" parent="android:Theme.Material">
         <item name="android:colorPrimary">@color/xena_surface</item>
         <item name="android:colorPrimaryDark">@color/xena_bg</item>

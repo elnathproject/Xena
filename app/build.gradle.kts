@@ -3,9 +3,9 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-// Firma fissa: la chiave arriva dai segreti del repository (XENA_KEYSTORE_BASE64, decodificata dal
-// workflow in un file indicato da XENA_KEYSTORE, e XENA_KEYSTORE_PASSWORD). Con la stessa chiave
-// ogni nuova versione si installa sopra la precedente, conservando le impostazioni.
+// Fixed signing key from the repository secrets (XENA_KEYSTORE_BASE64, decoded by the workflow into
+// the file named by XENA_KEYSTORE, and XENA_KEYSTORE_PASSWORD). With the same key every new version
+// installs over the previous one and keeps the settings.
 val releaseKeystore: String? = System.getenv("XENA_KEYSTORE")
 
 android {
@@ -52,7 +52,7 @@ dependencies {
     implementation("androidx.activity:activity-ktx:1.9.0")
     implementation("androidx.media3:media3-exoplayer:1.4.1")
     implementation("androidx.media3:media3-session:1.4.1")
-    // PROPFIND per WebDAV: HttpURLConnection di Android rifiuta i metodi che non conosce. Apache-2.0.
+    // PROPFIND for WebDAV: Android's HttpURLConnection refuses methods it does not know. Apache-2.0.
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     testImplementation("junit:junit:4.13.2")
 }

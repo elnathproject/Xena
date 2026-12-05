@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Icona: una X con un tratto dritto e uno a onda, attraversata da una forma d'onda.
-     Disegno entro la zona sicura centrale (66 dp su 108). -->
+<!-- Icon: an X with one straight stroke and one wavy stroke, crossed by a waveform.
+     Drawn inside the central safe zone (66 dp out of 108). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">

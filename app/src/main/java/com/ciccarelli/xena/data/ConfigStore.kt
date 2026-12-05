@@ -1,6 +1,6 @@
 /*
- * Xena: lettore musicale Android per S3 e WebDAV.
- * Copyright (C) 2026 Elnath Project. GPL-3.0-or-later: vedi il file LICENSE.
+ * Xena: Android music player for S3 and WebDAV.
+ * Copyright (C) 2026 Elnath Project. GPL-3.0-or-later: see the LICENSE file.
  */
 package com.ciccarelli.xena.data
 
@@ -18,15 +18,15 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
- * Impostazioni salvate sul telefono: una configurazione S3 e una WebDAV, più la scelta di quella in
- * uso. Access key, secret key e password WebDAV sono cifrate con AES-GCM e una chiave dell'Android
- * Keystore, che non lascia mai il dispositivo; il resto è in chiaro.
- * Scritto qui invece di usare androidx.security:security-crypto, che Google ha deprecato.
+ * Settings stored on the phone: one S3 and one WebDAV configuration, plus which one is in use.
+ * Access key, secret key and WebDAV password are encrypted with AES-GCM and an Android Keystore key
+ * that never leaves the device; the rest is in clear text.
+ * Written here instead of using androidx.security:security-crypto, which Google has deprecated.
  */
 class ConfigStore(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("xena", Context.MODE_PRIVATE)
 
-    /** La sorgente in uso, o null se non è ancora configurata. Senza «type» (versioni ≤ 0.2) è S3. */
+    /** The source in use, or null if none is configured yet. Without «type» (versions ≤ 0.2) it is S3. */
     fun load(): SourceConfig? = if (activeType() == TYPE_WEBDAV) loadWebDav() else loadS3()
 
     fun activeType(): String = prefs.getString("type", TYPE_S3) ?: TYPE_S3
@@ -56,7 +56,7 @@ class ConfigStore(context: Context) {
         )
     }
 
-    /** Salva la configurazione e la rende quella in uso; l'altra resta salvata. */
+    /** Saves the configuration and makes it the one in use; the other one stays saved. */
     fun save(c: SourceConfig) {
         when (c) {
             is S3Config -> saveS3(c)
@@ -117,7 +117,7 @@ class ConfigStore(context: Context) {
             cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, data, 0, IV_LENGTH))
             String(cipher.doFinal(data, IV_LENGTH, data.size - IV_LENGTH), Charsets.UTF_8)
         } catch (e: Exception) {
-            null // chiave del Keystore persa (per esempio dopo un ripristino): vanno reinserite
+            null // Keystore key lost (for example after a restore): the credentials must be entered again
         }
     }
 

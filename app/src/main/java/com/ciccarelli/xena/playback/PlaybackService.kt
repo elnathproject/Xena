@@ -1,6 +1,6 @@
 /*
- * Xena: lettore musicale Android per S3 e WebDAV.
- * Copyright (C) 2026 Elnath Project. GPL-3.0-or-later: vedi il file LICENSE.
+ * Xena: Android music player for S3 and WebDAV.
+ * Copyright (C) 2026 Elnath Project. GPL-3.0-or-later: see the LICENSE file.
  */
 package com.ciccarelli.xena.playback
 
@@ -25,13 +25,13 @@ import com.google.common.util.concurrent.ListenableFuture
 import java.io.IOException
 
 /**
- * Riproduzione in background con ExoPlayer e una MediaSession: notifica e schermata di blocco con
- * play/pausa, avanti e indietro vengono da Media3.
+ * Background playback with ExoPlayer and a MediaSession: Media3 provides the notification and the
+ * lock screen controls (play/pause, next, previous).
  *
- * I brani in coda hanno un indirizzo interno «xena://obj?k=<chiave>»: l'indirizzo vero viene
- * creato solo quando ExoPlayer apre il file (ResolvingDataSource). Per S3 è un URL firmato, così la
- * firma è sempre fresca anche dopo ore di ascolto e a ogni ricerca nel brano; per WebDAV è l'URL del
- * file con l'intestazione Authorization, che non finisce mai nell'URI del brano.
+ * Queued tracks have an internal address «xena://obj?k=<key>»: the real address is created only
+ * when ExoPlayer opens the file (ResolvingDataSource). For S3 it is a presigned URL, so the signature
+ * is always fresh, even after hours of listening and on every seek; for WebDAV it is the file URL
+ * with the Authorization header, which never ends up in the track URI.
  */
 @OptIn(UnstableApi::class)
 class PlaybackService : MediaSessionService() {
@@ -57,10 +57,10 @@ class PlaybackService : MediaSessionService() {
             .setMediaSourceFactory(DefaultMediaSourceFactory(resolving))
             .setAudioAttributes(
                 AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),
-                true, // pausa se un'altra app prende l'audio
+                true, // pause when another app takes the audio focus
             )
-            .setHandleAudioBecomingNoisy(true) // pausa se si staccano le cuffie
-            .setWakeMode(C.WAKE_MODE_NETWORK) // continua a schermo spento, Wi-Fi compreso
+            .setHandleAudioBecomingNoisy(true) // pause when the headphones are unplugged
+            .setWakeMode(C.WAKE_MODE_NETWORK) // keep playing with the screen off, Wi-Fi included
             .build()
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java),
@@ -73,8 +73,8 @@ class PlaybackService : MediaSessionService() {
     }
 
     /**
-     * I brani arrivano dall'interfaccia con la sola chiave come mediaId: l'indirizzo interno
-     * viene ricostruito qui, perché Media3 non garantisce di passare l'URI tra controller e sessione.
+     * Tracks arrive from the UI with only the key as mediaId: the internal address is rebuilt here,
+     * because Media3 does not guarantee to pass the URI from the controller to the session.
      */
     private class Callback : MediaSession.Callback {
         override fun onAddMediaItems(

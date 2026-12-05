@@ -1,6 +1,6 @@
 /*
- * Xena: lettore musicale Android per S3 e WebDAV.
- * Copyright (C) 2026 Elnath Project. GPL-3.0-or-later: vedi il file LICENSE.
+ * Xena: Android music player for S3 and WebDAV.
+ * Copyright (C) 2026 Elnath Project. GPL-3.0-or-later: see the LICENSE file.
  */
 package com.ciccarelli.xena.data
 
@@ -9,7 +9,7 @@ import javax.crypto.Cipher
 import javax.crypto.spec.IvParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
-/** Una sezione di rclone.conf. toString() non mostra mai le chiavi. */
+/** A section of rclone.conf. toString() never shows the keys. */
 data class RcloneRemote(val name: String, val values: Map<String, String>) {
     val type get() = values["type"]
     val accessKey get() = values["access_key_id"].orEmpty()
@@ -21,7 +21,7 @@ data class RcloneRemote(val name: String, val values: Map<String, String>) {
     val url get() = values["url"].orEmpty()
     val user get() = values["user"].orEmpty()
 
-    /** Password WebDAV in chiaro: rclone la salva «mascherata» (vedi [RcloneConf.reveal]). */
+    /** WebDAV password in clear text: rclone stores it «obscured» (see [RcloneConf.reveal]). */
     val password get() = values["pass"]?.let { RcloneConf.reveal(it) }.orEmpty()
 
     val hasBearerToken get() = !values["bearer_token"].isNullOrEmpty() || !values["bearer_token_command"].isNullOrEmpty()
@@ -33,7 +33,7 @@ data class RcloneRemote(val name: String, val values: Map<String, String>) {
 }
 
 object RcloneConf {
-    /** File cifrato con una password: Xena non può leggerlo (testo per l'utente nelle risorse). */
+    /** File encrypted with a password: Xena cannot read it (user-facing text in the resources). */
     class Encrypted : IllegalArgumentException("Encrypted rclone.conf")
 
     fun parse(text: String): List<RcloneRemote> {
@@ -62,20 +62,20 @@ object RcloneConf {
         return remotes
     }
 
-    /** Solo le sezioni con type = s3. */
+    /** Only the sections with type = s3. */
     fun s3Remotes(text: String) = parse(text).filter { it.isS3 }
 
-    /** Le sezioni che Xena sa usare: type = s3 e type = webdav. */
+    /** The sections Xena can use: type = s3 and type = webdav. */
     fun usableRemotes(text: String) = parse(text).filter { it.isS3 || it.isWebDav }
 
-    /** Password WebDAV non leggibile (testo per l'utente nelle risorse). */
+    /** Unreadable WebDAV password (user-facing text in the resources). */
     class BadPassword : IllegalArgumentException("Unreadable obscured password")
 
     /**
-     * Toglie la «mascheratura» con cui rclone salva le password (rclone obscure): AES-256-CTR con una
-     * chiave fissa e pubblica, vettore iniziale di 16 byte in testa, tutto in base64 URL senza «=».
-     * Non è una cifratura: serve solo a non mostrare la password a colpo d'occhio.
-     * Algoritmo e chiave da fs/config/obscure/obscure.go di rclone.
+     * Undoes the «obscuring» rclone applies to passwords (rclone obscure): AES-256-CTR with a fixed,
+     * public key and a 16-byte IV in front, all in URL-safe base64 without «=».
+     * It is not encryption: it only keeps the password from being read at a glance.
+     * Algorithm and key from rclone's fs/config/obscure/obscure.go.
      */
     fun reveal(obscured: String): String {
         val data = try {

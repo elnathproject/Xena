@@ -8,7 +8,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Vettori di prova ufficiali di AWS: se uno di questi fallisce, la firma è sbagliata. */
+/** Official AWS test vectors: if one of these fails, the signature is wrong. */
 class SigV4Test {
     private val emptyHash = SigV4.sha256Hex(ByteArray(0))
 
@@ -34,7 +34,7 @@ class SigV4Test {
         )
     }
 
-    /** Documentazione S3, «Example: GET Object» (firma nelle intestazioni, con Range). */
+    /** S3 documentation, «Example: GET Object» (signature in the headers, with Range). */
     @Test
     fun s3GetObjectWithRange() {
         val auth = SigV4.authorizationHeader(
@@ -52,7 +52,7 @@ class SigV4Test {
         assertTrue(auth.endsWith("Signature=f0e8bdb87c964420e857bd35b5d6ed310bd44f0170aba48dd91039c6036bdb41"))
     }
 
-    /** Documentazione S3, «Example: presigned URL» (firma nella query string, come usa l'app). */
+    /** S3 documentation, «Example: presigned URL» (signature in the query string, as the app uses it). */
     @Test
     fun s3PresignedUrl() {
         val query = SigV4.presignQuery(
@@ -71,7 +71,7 @@ class SigV4Test {
         )
     }
 
-    /** Lo stesso vettore passando dal client, in stile virtual-host. */
+    /** The same vector through the client, in virtual-host style. */
     @Test
     fun clientPresignedUrlMatchesAwsExample() {
         val cfg = S3Config(

@@ -1,6 +1,6 @@
 /*
- * Xena: lettore musicale Android per S3 e WebDAV.
- * Copyright (C) 2026 Elnath Project. GPL-3.0-or-later: vedi il file LICENSE.
+ * Xena: Android music player for S3 and WebDAV.
+ * Copyright (C) 2026 Elnath Project. GPL-3.0-or-later: see the LICENSE file.
  */
 package com.ciccarelli.xena.webdav
 
@@ -32,17 +32,17 @@ import org.w3c.dom.Element
 import org.w3c.dom.Node
 
 /**
- * Server WebDAV (Nextcloud, ownCloud, NAS, «rclone serve webdav»…), con autenticazione Basic e
- * solo su HTTPS. toString() non mostra mai la password.
+ * WebDAV server (Nextcloud, ownCloud, NAS, «rclone serve webdav»…), with Basic authentication over
+ * HTTPS only. toString() never shows the password.
  */
 data class WebDavConfig(
-    /** Indirizzo della cartella WebDAV, per esempio «https://cloud.example.com/remote.php/dav/files/nome/». */
+    /** Address of the WebDAV folder, for example «https://cloud.example.com/remote.php/dav/files/name/». */
     val url: String,
     val user: String,
     val password: String,
     val rootPrefix: String,
 ) : SourceConfig {
-    /** Indirizzo con lo schema e la barra finale; senza schema si intende https. */
+    /** Address with scheme and trailing slash; without a scheme, https is assumed. */
     val baseUrl: String
         get() = url.trim().let { if (it.contains("://")) it else "https://$it" }.trimEnd('/') + "/"
 
@@ -70,7 +70,7 @@ class WebDavClient(private val cfg: WebDavConfig) : MusicSource {
     private val auth = if (cfg.user.isEmpty() && cfg.password.isEmpty()) null
     else Credentials.basic(cfg.user, cfg.password, Charsets.UTF_8)
 
-    /** URL di una chiave: ogni segmento codificato in UTF-8, le «/» intatte. */
+    /** URL of a key: each segment encoded in UTF-8, the «/» left as they are. */
     fun urlFor(key: String): String = cfg.baseUrl + SigV4.uriEncode(key, encodeSlash = false)
 
     override fun playable(key: String): Playable {
@@ -91,7 +91,7 @@ class WebDavClient(private val cfg: WebDavConfig) : MusicSource {
         try {
             http.newCall(request).execute().use { r ->
                 val body = r.body?.let { b ->
-                    // limite di 64 MB: una cartella enorme o una risposta sbagliata non esaurisce la memoria
+                    // 64 MB limit: a huge folder or a wrong response cannot exhaust the memory
                     val out = ByteArrayOutputStream()
                     b.byteStream().use { input ->
                         val buf = ByteArray(64 * 1024)
@@ -145,16 +145,16 @@ class WebDavClient(private val cfg: WebDavConfig) : MusicSource {
         private const val PROPFIND_BODY = """<?xml version="1.0" encoding="utf-8"?>
 <d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/><d:getcontentlength/></d:prop></d:propfind>"""
 
-        /** Un solo client per tutta l'app: connessioni riusate. Segue i rimandi tenendo PROPFIND. */
+        /** One client for the whole app: connections are reused. Redirects keep PROPFIND. */
         private val http: OkHttpClient by lazy {
             OkHttpClient.Builder()
                 .connectTimeout(15, TimeUnit.SECONDS)
                 .readTimeout(30, TimeUnit.SECONDS)
-                .followSslRedirects(false) // niente rimandi da https a http
+                .followSslRedirects(false) // no redirects between https and http
                 .build()
         }
 
-        /** Decodifica «%xx» come UTF-8, lasciando «+» com'è (nei percorsi non è uno spazio). */
+        /** Decodes «%xx» as UTF-8, leaving «+» as it is (in paths it is not a space). */
         fun percentDecode(s: String): String {
             if (!s.contains('%')) return s
             val out = ByteArrayOutputStream()
@@ -164,7 +164,7 @@ class WebDavClient(private val cfg: WebDavConfig) : MusicSource {
                     out.write(s.substring(i + 1, i + 3).toInt(16))
                     i += 3
                 } else {
-                    // tratto senza «%» scritto in blocco: le coppie surrogate (emoji) restano intere
+                    // a run without «%» is written in one go, so surrogate pairs (emoji) stay whole
                     var j = s.indexOf('%', i + 1)
                     if (j < 0) j = s.length
                     out.write(s.substring(i, j).toByteArray(Charsets.UTF_8))
@@ -177,8 +177,8 @@ class WebDavClient(private val cfg: WebDavConfig) : MusicSource {
         private fun Char.isHex() = this in '0'..'9' || this in 'a'..'f' || this in 'A'..'F'
 
         /**
-         * Percorso decodificato di un href: URL completo, percorso assoluto oppure (raro) relativo
-         * alla cartella chiesta, che ha il percorso [base] con la barra finale.
+         * Decoded path of an href: full URL, absolute path or (rarely) relative to the requested
+         * folder, whose path is [base], with the trailing slash.
          */
         private fun hrefPath(href: String, base: String): String {
             val h = href.trim()
@@ -193,10 +193,10 @@ class WebDavClient(private val cfg: WebDavConfig) : MusicSource {
         }
 
         /**
-         * Legge una risposta 207 Multi-Status di PROPFIND con Depth: 1. [requestPath] è il percorso
-         * (ancora codificato) della cartella chiesta, [prefix] la sua chiave. La cartella stessa compare
-         * tra le risposte e viene saltata; le altre risposte sono i suoi figli diretti, di cui conta
-         * solo l'ultimo segmento: così non importa come il server scrive il resto dell'href.
+         * Reads a 207 Multi-Status response to PROPFIND with Depth: 1. [requestPath] is the (still
+         * encoded) path of the requested folder, [prefix] its key. The folder itself is among the
+         * responses and is skipped; the other responses are its direct children, of which only the
+         * last segment counts, so it does not matter how the server writes the rest of the href.
          */
         fun parseMultistatus(xml: ByteArray, requestPath: String, prefix: String): Listing {
             val root = try {
@@ -212,7 +212,7 @@ class WebDavClient(private val cfg: WebDavConfig) : MusicSource {
             for (resp in root.children().filter { it.name() == "response" }) {
                 val href = resp.childText("href") ?: continue
                 val path = hrefPath(href, base).trimEnd('/')
-                if (path.length <= self.length) continue // la cartella chiesta
+                if (path.length <= self.length) continue // the requested folder
                 val name = path.substringAfterLast('/')
                 if (name.isEmpty() || name == "." || name == "..") continue
                 val props = resp.children()
@@ -237,7 +237,7 @@ class WebDavClient(private val cfg: WebDavConfig) : MusicSource {
             try {
                 factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
             } catch (e: Exception) {
-                // non tutti i parser lo supportano
+                // not every parser supports it
             }
             return factory.newDocumentBuilder().parse(ByteArrayInputStream(xml)).documentElement
         }

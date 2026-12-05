@@ -1,6 +1,6 @@
 /*
- * Xena: lettore musicale Android per S3 e WebDAV.
- * Copyright (C) 2026 Elnath Project. GPL-3.0-or-later: vedi il file LICENSE.
+ * Xena: Android music player for S3 and WebDAV.
+ * Copyright (C) 2026 Elnath Project. GPL-3.0-or-later: see the LICENSE file.
  */
 package com.ciccarelli.xena.ui
 
@@ -43,9 +43,9 @@ import java.io.IOException
 import java.util.concurrent.Executors
 
 /**
- * Navigazione per cartelle della sorgente (bucket S3 o server WebDAV) e controlli del lettore (interfaccia «B», scura):
- * percorso a pillole toccabili, nome della cartella grande, tasto play rotondo, brani numerati,
- * lettore in basso con barra di avanzamento.
+ * Folder browsing of the source (S3 bucket or WebDAV server) and player controls (dark interface «B»):
+ * tappable breadcrumb chips, large folder name, round play button, numbered tracks,
+ * player at the bottom with a draggable progress bar.
  */
 class MainActivity : ComponentActivity() {
     private lateinit var crumbs: LinearLayout
@@ -60,7 +60,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var playPause: Button
     private lateinit var progress: SeekBar
 
-    /** Vero mentre il dito trascina la barra: l'aggiornamento automatico non la sposta. */
+    /** True while a finger drags the bar: the automatic update does not move it. */
     private var seeking = false
 
     private val io = Executors.newSingleThreadExecutor()
@@ -73,7 +73,7 @@ class MainActivity : ComponentActivity() {
     private val adapter = EntryAdapter()
 
     private companion object {
-        /** Riga «Cartella superiore» in cima all'elenco. */
+        /** «Parent folder» row at the top of the list. */
         val UP = Any()
     }
 
@@ -112,7 +112,7 @@ class MainActivity : ComponentActivity() {
                 is Library.Track -> playFrom(content.tracks.indexOf(item))
             }
         }
-        // toccando il titolo del brano si apre la cartella da cui sta suonando
+        // tapping the track title opens the folder it is playing from
         nowPlaying.setOnClickListener {
             val key = controller?.currentMediaItem?.mediaId ?: return@setOnClickListener
             val folder = Library.parent(key)
@@ -156,7 +156,7 @@ class MainActivity : ComponentActivity() {
             showHeader(null, "")
             showStatus(getString(R.string.no_settings))
             if (!settingsOpened) {
-                settingsOpened = true // solo al primo avvio: tornando indietro non si riapre in ciclo
+                settingsOpened = true // only on first start: going back does not reopen it in a loop
                 startActivity(Intent(this, SettingsActivity::class.java))
             }
             return
@@ -164,7 +164,7 @@ class MainActivity : ComponentActivity() {
         val changed = cfg != config
         config = cfg
         if (changed && prefix.isEmpty()) {
-            // riparte dall'ultima cartella aperta con questa sorgente, se è ancora dentro la cartella iniziale
+            // reopen the last folder opened with this source, if it is still inside the starting folder
             val last = uiPrefs.getString("lastPrefix", null)
             if (last != null && uiPrefs.getString("lastSource", null) == cfg.id) prefix = last
         }
@@ -208,7 +208,7 @@ class MainActivity : ComponentActivity() {
 
     private val uiPrefs by lazy { getSharedPreferences("xena_ui", MODE_PRIVATE) }
 
-    /** Si può salire solo fino alla cartella iniziale scelta nelle impostazioni. */
+    /** Going up stops at the starting folder chosen in the settings. */
     private fun canGoUp() = prefix.length > (config?.root ?: "").length
 
     private fun load() {
@@ -231,7 +231,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Pillole del percorso (dalla radice della sorgente alla cartella corrente) e nome della cartella. */
+    /** Breadcrumb chips (from the root of the source to the current folder) and folder name. */
     private fun showHeader(cfg: SourceConfig?, p: String) {
         crumbs.removeAllViews()
         if (cfg == null) {
@@ -248,10 +248,10 @@ class MainActivity : ComponentActivity() {
         for ((label, target) in chips) {
             val chip = layoutInflater.inflate(R.layout.chip, crumbs, false) as TextView
             chip.text = label
-            if (target.length >= cfg.root.length) { // antenati della cartella corrente: dentro la cartella iniziale
+            if (target.length >= cfg.root.length) { // ancestors of the current folder inside the starting folder
                 chip.setOnClickListener { open(target) }
             } else {
-                chip.alpha = 0.5f // sopra la cartella iniziale: non si può salire
+                chip.alpha = 0.5f // above the starting folder: cannot go there
             }
             crumbs.addView(chip)
         }
@@ -331,7 +331,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun updateBar() {
-        adapter.notifyDataSetChanged() // evidenzia il brano in riproduzione
+        adapter.notifyDataSetChanged() // highlight the track that is playing
         val c = controller
         if (c == null || c.mediaItemCount == 0) {
             playerBar.visibility = View.GONE
@@ -347,7 +347,7 @@ class MainActivity : ComponentActivity() {
         val c = controller ?: return
         val d = c.duration
         val known = d != C.TIME_UNSET && d > 0
-        // si trascina solo quando la durata è nota e il brano permette di spostarsi
+        // draggable only when the duration is known and the track allows seeking
         progress.isEnabled = known && c.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)
         if (seeking) return
         progress.progress = if (known) (c.currentPosition * 1000 / d).toInt().coerceIn(0, 1000) else 0
@@ -377,9 +377,9 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Righe: cartelle con «▸» ambra, brani numerati con il formato a destra, brano in corso evidenziato. */
+    /** Rows: folders with an amber «▸», numbered tracks with the format on the right, current track highlighted. */
     private inner class EntryAdapter : BaseAdapter() {
-        private fun up() = if (canGoUp()) 1 else 0 // anche durante il caricamento o dopo un errore
+        private fun up() = if (canGoUp()) 1 else 0 // also while loading or after an error
         override fun getCount() = up() + content.folders.size + content.tracks.size
         override fun getItem(position: Int): Any {
             val p = position - up()

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Pallino della barra di avanzamento: si trascina per spostarsi nel brano. -->
+<!-- Thumb of the progress bar: drag it to move within the track. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
     <solid android:color="@color/xena_accent" />
     <size android:width="12dp" android:height="12dp" />

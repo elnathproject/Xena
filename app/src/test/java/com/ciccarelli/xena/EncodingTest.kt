@@ -8,7 +8,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Nomi con spazi, accenti, apostrofi e simboli: la fonte di errore più probabile. */
+/** Names with spaces, accents, apostrophes and symbols: the most likely source of errors. */
 class EncodingTest {
     @Test
     fun pathKeepsSlashesAndEncodesEverythingElse() {

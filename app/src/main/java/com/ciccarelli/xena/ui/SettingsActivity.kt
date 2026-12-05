@@ -1,6 +1,6 @@
 /*
- * Xena: lettore musicale Android per S3 e WebDAV.
- * Copyright (C) 2026 Elnath Project. GPL-3.0-or-later: vedi il file LICENSE.
+ * Xena: Android music player for S3 and WebDAV.
+ * Copyright (C) 2026 Elnath Project. GPL-3.0-or-later: see the LICENSE file.
  */
 package com.ciccarelli.xena.ui
 
@@ -32,7 +32,7 @@ import com.ciccarelli.xena.webdav.WebDavConfig
 import java.io.IOException
 import java.util.concurrent.Executors
 
-/** Dati di accesso a S3 o WebDAV: inserimento a mano o importazione da rclone.conf. */
+/** Access details for S3 or WebDAV: typed in or imported from rclone.conf. */
 class SettingsActivity : ComponentActivity() {
     private lateinit var endpoint: EditText
     private lateinit var region: EditText
@@ -128,7 +128,7 @@ class SettingsActivity : ComponentActivity() {
         virtualHost = virtualHost.isChecked,
     )
 
-    /** Messaggio sul primo campo obbligatorio vuoto, oppure null. */
+    /** Message about the first empty required field, or null. */
     private fun missing(c: SourceConfig): String? = when (c) {
         is S3Config -> when {
             c.host.isEmpty() -> getString(R.string.missing_endpoint)
@@ -170,7 +170,7 @@ class SettingsActivity : ComponentActivity() {
         }
     }
 
-    /** Chiede al server S3 i bucket visibili con queste chiavi e li mostra nel menu a tendina. */
+    /** Asks the S3 server for the buckets visible with these keys and shows them in the drop-down list. */
     private fun fetchBuckets() {
         val c = currentS3()
         val miss = when {
@@ -182,7 +182,7 @@ class SettingsActivity : ComponentActivity() {
         if (miss != null) { result.text = miss; return }
         result.text = getString(R.string.fetching_buckets)
         io.execute {
-            // Result<lista> oppure il testo dell'errore già pronto
+            // the list, or the error turned into text here
             val names: Result<List<String>> = try {
                 Result.success(S3Client(c).listBuckets())
             } catch (e: IOException) {
@@ -213,7 +213,7 @@ class SettingsActivity : ComponentActivity() {
         }
     }
 
-    /** Menu a tendina con tutti i bucket, senza filtrarli sul testo già scritto. */
+    /** Drop-down list with all the buckets, not filtered by the text already typed. */
     private fun showBuckets() {
         val adapter = bucket.adapter as? ArrayAdapter<*> ?: return
         adapter.filter.filter(null) { bucket.showDropDown() }

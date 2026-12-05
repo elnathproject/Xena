@@ -46,7 +46,7 @@ class ListingTest {
         val c = Library.content("Jazz/", Listing(a.folders + b.folders, a.files + b.files))
         assertEquals(listOf("Chet Baker", "Miles Davis"), c.folders.map { it.name })
         assertEquals(listOf("2 - Due.mp3", "10 - Dieci.flac"), c.tracks.map { it.name })
-        assertEquals(1, c.otherFiles) // cover.jpg; il segnaposto «Jazz/» e «._2 - Due.mp3» non contano
+        assertEquals(1, c.otherFiles) // cover.jpg; the «Jazz/» placeholder and «._2 - Due.mp3» do not count
     }
 
     @Test

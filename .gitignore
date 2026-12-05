@@ -4,11 +4,11 @@ local.properties
 .idea/
 *.iml
 .DS_Store
-# chiavi e configurazioni reali: mai nel repository
+# real keys and configurations: never in the repository
 *.p12
 *.jks
 *.keystore
 rclone.conf
 
-# documento di lavoro locale (istruzioni per Claude Code): non va nel repository pubblico
+# local working notes: not for the public repository
 CLAUDE.md

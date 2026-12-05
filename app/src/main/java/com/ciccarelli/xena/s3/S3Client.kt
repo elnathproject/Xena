@@ -1,6 +1,6 @@
 /*
- * Xena: lettore musicale Android per S3 e WebDAV.
- * Copyright (C) 2026 Elnath Project. GPL-3.0-or-later: vedi il file LICENSE.
+ * Xena: Android music player for S3 and WebDAV.
+ * Copyright (C) 2026 Elnath Project. GPL-3.0-or-later: see the LICENSE file.
  */
 package com.ciccarelli.xena.s3
 
@@ -25,7 +25,7 @@ import javax.xml.parsers.DocumentBuilderFactory
 import org.w3c.dom.Element
 import org.w3c.dom.Node
 
-/** Dati di accesso al bucket. toString() non mostra mai le chiavi. */
+/** Access details of the bucket. toString() never shows the keys. */
 data class S3Config(
     val endpoint: String,
     val region: String,
@@ -35,11 +35,11 @@ data class S3Config(
     val secretKey: String,
     val virtualHost: Boolean = false,
 ) : SourceConfig {
-    /** Host senza schema né barra finale: «https://s3.example.com/» diventa «s3.example.com». */
+    /** Host without scheme or trailing slash: «https://s3.example.com/» becomes «s3.example.com». */
     val host: String
         get() = endpoint.trim().removePrefix("https://").removePrefix("http://").trimEnd('/')
 
-    /** Cartella iniziale come prefisso S3: vuota oppure «cartella/sottocartella/». */
+    /** Starting folder as an S3 prefix: empty or «folder/subfolder/». */
     override val root: String
         get() = normalizePrefix(rootPrefix)
 
@@ -55,7 +55,7 @@ data class S3Config(
         "S3Config(endpoint=$endpoint, region=$region, bucket=$bucket, rootPrefix=$rootPrefix, virtualHost=$virtualHost)"
 }
 
-/** Errore S3, con il codice d'errore restituito dal server (per esempio «AccessDenied»). */
+/** S3 error, with the error code returned by the server (for example «AccessDenied»). */
 class S3Exception(
     problem: Problem,
     vararg args: String,
@@ -63,7 +63,7 @@ class S3Exception(
     val s3Code: String? = null,
 ) : SourceException(problem, *args, httpCode = httpCode)
 
-/** Una pagina di ListObjectsV2: sottocartelle (prefissi con la barra finale) e file. */
+/** One page of ListObjectsV2: subfolders (prefixes with the trailing slash) and files. */
 data class ListPage(val folders: List<String>, val files: List<RemoteFile>, val nextToken: String?)
 
 class S3Client(
@@ -84,8 +84,8 @@ class S3Client(
         )
 
     /**
-     * URL firmato per leggere un brano. Va generato al momento della riproduzione (vedi
-     * PlaybackService): una cartella lunga dura più della validità della firma.
+     * Presigned URL to read a track. It must be created at playback time (see PlaybackService):
+     * a long folder lasts longer than the signature is valid.
      */
     fun presignedGet(key: String, expiresSeconds: Int = 3600): String =
         signedUrl(objectPath(key), emptyMap(), expiresSeconds)
@@ -100,8 +100,8 @@ class S3Client(
     }
 
     /**
-     * Bucket visibili con queste chiavi (ListBuckets), in ordine alfabetico. Le chiavi limitate a un
-     * solo bucket di solito non hanno questo permesso: in quel caso arriva un S3Exception (403).
+     * Buckets visible with these keys (ListBuckets), in alphabetical order. Keys limited to a single
+     * bucket usually lack this permission: in that case an S3Exception (403) is thrown.
      */
     fun listBuckets(): List<String> {
         val url = "https://${cfg.host}/?" + SigV4.presignQuery(
@@ -110,7 +110,7 @@ class S3Client(
         return parseBuckets(get(url)).sortedWith(String.CASE_INSENSITIVE_ORDER)
     }
 
-    /** Elenco completo di una cartella: segue la paginazione oltre i 1000 elementi. */
+    /** Full listing of a folder: follows the pagination past 1000 items. */
     override fun list(prefix: String): Listing {
         val folders = mutableListOf<String>()
         val files = mutableListOf<RemoteFile>()
@@ -181,7 +181,7 @@ class S3Client(
             try {
                 factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
             } catch (e: Exception) {
-                // non tutti i parser lo supportano: le risposte S3 non hanno DOCTYPE
+                // not every parser supports it: S3 responses have no DOCTYPE
             }
             return factory.newDocumentBuilder().parse(ByteArrayInputStream(xml)).documentElement
         }
@@ -201,7 +201,7 @@ class S3Client(
         private fun Element.childText(name: String): String? =
             children().firstOrNull { it.name() == name }?.textContent
 
-        /** Legge una risposta di ListObjectsV2 guardando solo i figli diretti della radice. */
+        /** Reads a ListObjectsV2 response, looking only at the direct children of the root. */
         fun parseListPage(xml: ByteArray): ListPage {
             val root = try {
                 parse(xml)
@@ -225,7 +225,7 @@ class S3Client(
             return ListPage(folders, files, if (truncated) token else null)
         }
 
-        /** Nomi dei bucket da una risposta ListAllMyBucketsResult. */
+        /** Bucket names from a ListAllMyBucketsResult response. */
         fun parseBuckets(xml: ByteArray): List<String> {
             val root = try {
                 parse(xml)

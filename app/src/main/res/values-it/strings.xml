@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Traduzione italiana di values/strings.xml: stesse chiavi e stessi segnaposto. -->
+<!-- Italian translation of values/strings.xml: same keys and same placeholders. -->
 <resources>
-    <!-- Schermata principale -->
+    <!-- Main screen -->
     <string name="settings">Impostazioni</string>
     <string name="refresh">Aggiorna</string>
     <string name="menu">Menu</string>
@@ -29,13 +29,13 @@
         <item quantity="other">%d altri file</item>
     </plurals>
 
-    <!-- Errori di riproduzione -->
+    <!-- Playback errors -->
     <string name="play_err_http">Il server ha rifiutato il brano: controlla credenziali e permessi.</string>
     <string name="play_err_network">Rete non disponibile: il brano non si può caricare.</string>
     <string name="play_err_format">Formato non riproducibile su questo telefono.</string>
     <string name="play_err_other">Errore di riproduzione (%1$s).</string>
 
-    <!-- Impostazioni -->
+    <!-- Settings -->
     <string name="import_conf">Importa rclone.conf</string>
     <string name="type_s3">S3</string>
     <string name="type_webdav">WebDAV</string>
@@ -97,7 +97,7 @@
     <string name="conf_deleted">File eliminato.</string>
     <string name="conf_not_deleted">Non posso eliminarlo da qui: cancellalo con il gestore dei file.</string>
 
-    <!-- Errori delle sorgenti -->
+    <!-- Source errors -->
     <string name="err_generic">Errore.</string>
     <string name="err_unreachable">Server irraggiungibile: %1$s. Controlla l\'indirizzo e la connessione.</string>
     <string name="err_timeout">Il server %1$s non risponde (tempo scaduto).</string>

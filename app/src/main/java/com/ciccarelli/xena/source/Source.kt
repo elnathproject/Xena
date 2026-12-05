@@ -1,85 +1,85 @@
 /*
- * Xena: lettore musicale Android per S3 e WebDAV.
- * Copyright (C) 2026 Elnath Project. GPL-3.0-or-later: vedi il file LICENSE.
+ * Xena: Android music player for S3 and WebDAV.
+ * Copyright (C) 2026 Elnath Project. GPL-3.0-or-later: see the LICENSE file.
  */
 package com.ciccarelli.xena.source
 
 import java.io.IOException
 
-/** Un file di una cartella remota: chiave relativa alla radice della sorgente («A/B/01.mp3») e dimensione. */
+/** A file of a remote folder: key relative to the root of the source («A/B/01.mp3») and size. */
 data class RemoteFile(val key: String, val size: Long)
 
 /**
- * Contenuto di una cartella: sottocartelle come prefissi con la barra finale («A/B/») e file.
- * Le chiavi sono sempre relative alla radice della sorgente, sia per S3 sia per WebDAV.
+ * Content of a folder: subfolders as prefixes with the trailing slash («A/B/») and files.
+ * Keys are always relative to the root of the source, for S3 and WebDAV alike.
  */
 data class Listing(val folders: List<String>, val files: List<RemoteFile>)
 
-/** Indirizzo da cui ExoPlayer legge un brano, con le intestazioni da aggiungere alla richiesta. */
+/** Address ExoPlayer reads a track from, with the headers to add to the request. */
 class Playable(val url: String, val headers: Map<String, String> = emptyMap()) {
-    override fun toString() = "Playable(…)" // l'URL firmato e le intestazioni contengono credenziali
+    override fun toString() = "Playable(…)" // the presigned URL and the headers contain credentials
 }
 
 /**
- * Tipi di errore delle sorgenti. Il testo da mostrare sta nelle risorse dell'app (ui/Messages.kt),
- * nella lingua del telefono; qui restano solo il tipo e i dettagli, mai credenziali o URL firmati.
+ * Kinds of source errors. The text to show is in the app resources (ui/Messages.kt), in the
+ * phone's language; here there are only the kind and the details, never credentials or presigned URLs.
  */
 enum class Problem {
     UNREACHABLE, // args: host
     TIMEOUT, // args: host
     TLS, // args: host
-    NETWORK, // args: nome dell'eccezione
+    NETWORK, // args: exception name
     UNREADABLE_RESPONSE,
     RESPONSE_TOO_LARGE,
     LISTING_TOO_LONG,
-    S3_UNKNOWN_ACCESS_KEY, // args: dettaglio HTTP
-    S3_WRONG_SECRET, // args: dettaglio HTTP
-    S3_ACCESS_DENIED, // args: dettaglio HTTP
-    S3_NO_SUCH_BUCKET, // args: bucket, dettaglio HTTP
-    S3_CHECK_REGION, // args: dettaglio HTTP
-    S3_OTHER_ENDPOINT, // args: dettaglio HTTP
-    S3_FORBIDDEN, // args: dettaglio HTTP
-    NOT_FOUND, // args: dettaglio HTTP
-    SERVER_ERROR, // args: dettaglio HTTP
+    S3_UNKNOWN_ACCESS_KEY, // args: HTTP detail
+    S3_WRONG_SECRET, // args: HTTP detail
+    S3_ACCESS_DENIED, // args: HTTP detail
+    S3_NO_SUCH_BUCKET, // args: bucket, HTTP detail
+    S3_CHECK_REGION, // args: HTTP detail
+    S3_OTHER_ENDPOINT, // args: HTTP detail
+    S3_FORBIDDEN, // args: HTTP detail
+    NOT_FOUND, // args: HTTP detail
+    SERVER_ERROR, // args: HTTP detail
     DAV_AUTH,
     DAV_FORBIDDEN,
     DAV_NOT_FOUND,
-    DAV_NOT_WEBDAV, // args: codice HTTP
-    DAV_REDIRECT, // args: codice HTTP
+    DAV_NOT_WEBDAV, // args: HTTP code
+    DAV_REDIRECT, // args: HTTP code
     DAV_NOT_MULTISTATUS,
     DAV_HTTPS_ONLY,
     DAV_BAD_URL,
 }
 
-/** Errore di una sorgente; [message] (in inglese) serve solo ai log, l'interfaccia usa [problem]. */
+/** Source error; [message] is only for logs, the UI uses [problem]. */
 open class SourceException(
     val problem: Problem,
     vararg val args: String,
     val httpCode: Int = 0,
 ) : IOException(problem.name + if (args.isEmpty()) "" else args.joinToString(", ", " (", ")"))
 
-/** Una sorgente della musica: elenca le cartelle e dice come leggere un brano. */
+/** A music source: lists folders and tells how to read a track. */
 interface MusicSource {
     fun list(prefix: String): Listing
 
-    /** Va chiamato al momento della lettura: per S3 crea un URL firmato che scade. */
+    /** To be called at read time: for S3 it creates a presigned URL that expires. */
     fun playable(key: String): Playable
 }
 
-/** Impostazioni di una sorgente. toString() non mostra mai le credenziali. */
+/** Settings of a source. toString() never shows the credentials. */
 interface SourceConfig {
-    /** Cartella iniziale come prefisso: vuota oppure «cartella/sottocartella/». */
+    /** Starting folder as a prefix: empty or «folder/subfolder/». */
     val root: String
 
-    /** Nome della radice nel percorso a pillole: il bucket o il nome del server. */
+    /** Name of the root in the breadcrumb chips: the bucket or the server name. */
     val label: String
 
-    /** Identità della sorgente, per ricordare l'ultima cartella aperta. */
+    /** Identity of the source, to remember the last folder opened. */
     val id: String
 
     fun client(): MusicSource
 }
 
-/** «/A/B» o «A/B/» → «A/B/»; vuoto → «». */
+/** «/A/B» or «A/B/» → «A/B/»; empty → «». */
 fun normalizePrefix(folder: String): String =
     folder.trim().trim('/').let { if (it.isEmpty()) "" else "$it/" }

@@ -33,7 +33,7 @@ class RcloneConfTest {
         assertFalse(d.toString().contains("potato") || d.toString().contains("YWFh"))
     }
 
-    /** Vettori ufficiali di fs/config/obscure/obscure_test.go di rclone. */
+    /** Official vectors from rclone's fs/config/obscure/obscure_test.go. */
     @Test
     fun revealMatchesRcloneVectors() {
         assertEquals("", RcloneConf.reveal("YWFhYWFhYWFhYWFhYWFhYQ"))

@@ -5,7 +5,7 @@
     android:background="@color/xena_bg"
     android:orientation="vertical">
 
-    <!-- Intestazione: percorso a pillole, nome della cartella, conteggio, tasto play rotondo -->
+    <!-- Header: breadcrumb chips, folder name, counts, round play button -->
     <RelativeLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -101,7 +101,7 @@
         android:paddingTop="4dp"
         android:listSelector="@android:color/transparent" />
 
-    <!-- Lettore: titolo, comandi, avanzamento -->
+    <!-- Player: title, controls, progress -->
     <LinearLayout
         android:id="@+id/player_bar"
         android:layout_width="match_parent"
@@ -164,7 +164,7 @@
                 android:textSize="18sp" />
         </LinearLayout>
 
-        <!-- Barra trascinabile: alta 28 dp per il tocco, linea di 3 dp disegnata al centro. -->
+        <!-- Draggable bar: 28 dp high for touch, 3 dp line drawn in the middle. -->
         <SeekBar
             android:id="@+id/progress"
             android:layout_width="match_parent"
