@@ -1,0 +1,144 @@
+#!/usr/bin/env python3
+# Xena: Android music player for S3 and WebDAV.
+# Copyright (C) 2026 Elnath Project. GPL-3.0-or-later: see the LICENSE file.
+"""Drives Xena on an emulator and takes the README screenshots (see prepare.sh).
+
+    python3 drive.py <debug APK> <output folder>
+
+Clean status bar (demo mode), settings filled in with example values, then the real
+test server, the library, an album playing and the media controls in the notification shade.
+"""
+import os
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+
+PKG = "com.ciccarelli.xena"
+SERVER = "https://10.0.2.2:8443/"
+EXAMPLE_URL = "https://cloud.example.com/remote.php/dav/files/demo/Music/"
+ALBUM = "Elm Quartet - Night Studies"
+TRACK = "Glass Garden"
+
+
+def adb(*args, check=True):
+    return subprocess.run(["adb", *args], capture_output=True, text=True, check=check).stdout
+
+
+def sh(cmd):
+    return adb("shell", cmd)
+
+
+def dump():
+    """The current view hierarchy, or None if uiautomator cannot get it."""
+    for _ in range(5):
+        out = sh("uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; cat /sdcard/ui.xml")
+        if out.lstrip().startswith("<?xml"):
+            return ET.fromstring(out)
+        time.sleep(1)
+    return None
+
+
+def center(node):
+    a, b = node.get("bounds")[1:-1].split("][")
+    x1, y1 = map(int, a.split(","))
+    x2, y2 = map(int, b.split(","))
+    return (x1 + x2) // 2, (y1 + y2) // 2
+
+
+def find(rid=None, text=None, timeout=40, scroll=False):
+    """Centre of the first node with that id (in the app) or containing that text."""
+    end = time.time() + timeout
+    while time.time() < end:
+        root = dump()
+        if root is not None:
+            for n in root.iter("node"):
+                if rid and n.get("resource-id") == f"{PKG}:id/{rid}":
+                    return center(n)
+                if text and text in (n.get("text") or ""):
+                    return center(n)
+        if scroll:
+            sh("input swipe 540 1800 540 900 300")
+        time.sleep(1)
+    raise SystemExit(f"not found: id={rid} text={text}")
+
+
+def tap(**kw):
+    x, y = find(**kw)
+    sh(f"input tap {x} {y}")
+    time.sleep(0.8)
+
+
+def type_into(rid, value, clear=False):
+    tap(rid=rid)
+    if clear:
+        sh("input keycombination 113 29")  # Ctrl+A
+        sh("input keyevent 67")  # Delete
+    sh("input text " + value.replace(" ", "%s"))
+    time.sleep(0.5)
+
+
+def hide_keyboard():
+    if "mInputShown=true" in sh("dumpsys input_method"):
+        sh("input keyevent 4")
+        time.sleep(0.8)
+
+
+def shot(out, name):
+    time.sleep(1.5)
+    png = subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, check=True).stdout
+    with open(os.path.join(out, name), "wb") as f:
+        f.write(png)
+    print("screenshot", name, len(png), "bytes")
+
+
+def demo_status_bar():
+    sh("settings put global sysui_demo_allowed 1")
+    for extra in (
+        "-e command enter",
+        "-e command clock -e hhmm 1000",
+        "-e command battery -e level 100 -e plugged false",
+        "-e command network -e wifi show -e level 4",
+        "-e command network -e mobile show -e datatype none -e level 4",
+        "-e command notifications -e visible false",
+    ):
+        sh(f"am broadcast -a com.android.systemui.demo {extra}")
+
+
+def main():
+    apk, out = sys.argv[1], sys.argv[2]
+    os.makedirs(out, exist_ok=True)
+    adb("install", "-r", apk)
+    sh(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS")
+    demo_status_bar()
+
+    # first start: no settings yet, so the app opens them
+    sh(f"am start -W -n {PKG}/.ui.MainActivity")
+    tap(rid="type_webdav")
+    type_into("dav_url", EXAMPLE_URL)
+    type_into("dav_user", "demo")
+    type_into("dav_password", "example")
+    hide_keyboard()
+    shot(out, "4-settings.png")
+
+    # the real test server, without authentication
+    type_into("dav_url", SERVER, clear=True)
+    hide_keyboard()
+    tap(rid="save", scroll=True)
+
+    find(text=ALBUM)
+    shot(out, "1-library.png")
+
+    tap(text=ALBUM)
+    tap(text=TRACK)
+    time.sleep(25)  # let the cover load and the progress bar move
+    shot(out, "2-playing.png")
+
+    sh("cmd statusbar expand-notifications")
+    time.sleep(2)
+    shot(out, "3-notification.png")
+    sh("cmd statusbar collapse")
+
+
+if __name__ == "__main__":
+    main()

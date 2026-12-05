@@ -38,6 +38,14 @@ android {
             if (releaseKeystore != null) signingConfig = signingConfigs.getByName("release")
         }
     }
+    // README screenshots (tools/screenshots, workflow screenshots.yml): only when XENA_SCREENSHOT_DIR is
+    // set, the debug build also trusts the throwaway certificate of the local test server.
+    System.getenv("XENA_SCREENSHOT_DIR")?.let { dir ->
+        sourceSets.getByName("debug") {
+            res.srcDir("$dir/res")
+            manifest.srcFile("$dir/AndroidManifest.xml")
+        }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
