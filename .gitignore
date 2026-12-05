@@ -1,0 +1,11 @@
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+.DS_Store
+# chiavi e configurazioni reali: mai nel repository
+*.p12
+*.jks
+*.keystore
+rclone.conf

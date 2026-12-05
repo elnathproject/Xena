@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <Button
+            android:id="@+id/import_conf"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/import_conf" />
+
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginTop="12dp" android:labelFor="@+id/endpoint" android:text="@string/endpoint" />
+        <EditText android:id="@+id/endpoint" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:importantForAutofill="no" android:inputType="textUri" />
+
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:labelFor="@+id/region" android:text="@string/region" />
+        <EditText android:id="@+id/region" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:importantForAutofill="no" android:inputType="text" />
+
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:labelFor="@+id/bucket" android:text="@string/bucket" />
+        <EditText android:id="@+id/bucket" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:importantForAutofill="no" android:inputType="text" />
+
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:labelFor="@+id/root" android:text="@string/root" />
+        <EditText android:id="@+id/root" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:importantForAutofill="no" android:inputType="text" />
+
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:labelFor="@+id/access_key" android:text="@string/access_key" />
+        <EditText android:id="@+id/access_key" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:importantForAutofill="no" android:inputType="textNoSuggestions|textVisiblePassword" />
+
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:labelFor="@+id/secret_key" android:text="@string/secret_key" />
+        <EditText android:id="@+id/secret_key" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:importantForAutofill="no" android:inputType="textPassword" />
+
+        <CheckBox
+            android:id="@+id/virtual_host"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/virtual_host" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/keys_note"
+            android:textAppearance="?android:attr/textAppearanceSmall" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/test"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/test" />
+
+            <Button
+                android:id="@+id/save"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/save" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/result"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:textIsSelectable="true" />
+    </LinearLayout>
+</ScrollView>

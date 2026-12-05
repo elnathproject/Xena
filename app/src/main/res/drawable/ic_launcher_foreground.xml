@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icona: una nota musicale su un'onda, nella zona sicura centrale di 66 dp su 108. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#E0A43A"
+        android:pathData="M48,34 L70,30 L70,62 A7,6 0 1,1 66,56.5 L66,40 L52,42.5 L52,66 A7,6 0 1,1 48,60.5 Z" />
+    <path android:strokeColor="#F3E9D8" android:strokeWidth="2.5" android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M32,78 Q40,72 48,78 T64,78 T80,78" />
+</vector>

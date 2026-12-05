@@ -1,0 +1,204 @@
+/*
+ * Xena: lettore musicale Android per un bucket S3.
+ * Copyright (C) 2026 Alessandro Ciccarelli. GPL-3.0-or-later: vedi il file LICENSE.
+ */
+package com.ciccarelli.xena.s3
+
+import java.io.ByteArrayInputStream
+import java.io.IOException
+import java.net.ConnectException
+import java.net.HttpURLConnection
+import java.net.SocketTimeoutException
+import java.net.URL
+import java.net.UnknownHostException
+import java.time.Instant
+import javax.net.ssl.SSLException
+import javax.xml.parsers.DocumentBuilderFactory
+import org.w3c.dom.Element
+import org.w3c.dom.Node
+
+/** Dati di accesso al bucket. toString() non mostra mai le chiavi. */
+data class S3Config(
+    val endpoint: String,
+    val region: String,
+    val bucket: String,
+    val rootPrefix: String,
+    val accessKey: String,
+    val secretKey: String,
+    val virtualHost: Boolean = false,
+) {
+    /** Host senza schema né barra finale: «https://s3.cubbit.eu/» diventa «s3.cubbit.eu». */
+    val host: String
+        get() = endpoint.trim().removePrefix("https://").removePrefix("http://").trimEnd('/')
+
+    /** Cartella iniziale come prefisso S3: vuota oppure «cartella/sottocartella/». */
+    val root: String
+        get() = rootPrefix.trim().trim('/').let { if (it.isEmpty()) "" else "$it/" }
+
+    override fun toString() =
+        "S3Config(endpoint=$endpoint, region=$region, bucket=$bucket, rootPrefix=$rootPrefix, virtualHost=$virtualHost)"
+}
+
+/** Errore con un messaggio in italiano da mostrare all'utente, senza chiavi né URL firmati. */
+class S3Exception(message: String, val httpCode: Int = 0, val s3Code: String? = null) : IOException(message)
+
+data class S3File(val key: String, val size: Long)
+
+/** Una pagina di ListObjectsV2: sottocartelle (prefissi con la barra finale) e file. */
+data class ListPage(val folders: List<String>, val files: List<S3File>, val nextToken: String?)
+
+data class Listing(val folders: List<String>, val files: List<S3File>)
+
+class S3Client(
+    private val cfg: S3Config,
+    private val clock: () -> Instant = { Instant.now() },
+) {
+    private val host = if (cfg.virtualHost) "${cfg.bucket}.${cfg.host}" else cfg.host
+
+    private fun bucketPath() = if (cfg.virtualHost) "/" else "/" + SigV4.uriEncode(cfg.bucket)
+
+    private fun objectPath(key: String) =
+        (if (cfg.virtualHost) "/" else "/" + SigV4.uriEncode(cfg.bucket) + "/") +
+            SigV4.uriEncode(key, encodeSlash = false)
+
+    private fun signedUrl(path: String, params: Map<String, String>, expiresSeconds: Int): String =
+        "https://$host$path?" + SigV4.presignQuery(
+            "GET", host, path, params, cfg.accessKey, cfg.secretKey, cfg.region, "s3", clock(), expiresSeconds,
+        )
+
+    /**
+     * URL firmato per leggere un brano. Va generato al momento della riproduzione (vedi
+     * PlaybackService): una cartella lunga dura più della validità della firma.
+     */
+    fun presignedGet(key: String, expiresSeconds: Int = 3600): String =
+        signedUrl(objectPath(key), emptyMap(), expiresSeconds)
+
+    fun listPage(prefix: String, token: String? = null, maxKeys: Int? = null): ListPage {
+        val params = linkedMapOf("list-type" to "2", "delimiter" to "/", "prefix" to prefix)
+        if (token != null) params["continuation-token"] = token
+        if (maxKeys != null) params["max-keys"] = maxKeys.toString()
+        return parseListPage(get(signedUrl(bucketPath(), params, 300)))
+    }
+
+    /** Elenco completo di una cartella: segue la paginazione oltre i 1000 elementi. */
+    fun list(prefix: String): Listing {
+        val folders = mutableListOf<String>()
+        val files = mutableListOf<S3File>()
+        var token: String? = null
+        var pages = 0
+        do {
+            val page = listPage(prefix, token)
+            folders += page.folders
+            files += page.files
+            token = page.nextToken
+            if (++pages > 10_000) throw S3Exception("Elenco della cartella troppo lungo o in ciclo.")
+        } while (token != null)
+        return Listing(folders, files)
+    }
+
+    private fun get(url: String): ByteArray {
+        val conn = URL(url).openConnection() as HttpURLConnection
+        conn.connectTimeout = 15_000
+        conn.readTimeout = 30_000
+        try {
+            val code = conn.responseCode
+            if (code == 200) return conn.inputStream.use { it.readBytes() }
+            val body = try {
+                conn.errorStream?.use { it.readBytes() } ?: ByteArray(0)
+            } catch (e: IOException) {
+                ByteArray(0)
+            }
+            throw errorFor(code, parseErrorCode(body))
+        } catch (e: S3Exception) {
+            throw e
+        } catch (e: UnknownHostException) {
+            throw S3Exception("Endpoint irraggiungibile: ${cfg.host}. Controlla l'indirizzo e la connessione.")
+        } catch (e: ConnectException) {
+            throw S3Exception("Endpoint irraggiungibile: ${cfg.host}. Controlla l'indirizzo e la connessione.")
+        } catch (e: SocketTimeoutException) {
+            throw S3Exception("Il server ${cfg.host} non risponde (tempo scaduto).")
+        } catch (e: SSLException) {
+            throw S3Exception("Connessione sicura con ${cfg.host} non riuscita.")
+        } catch (e: IOException) {
+            throw S3Exception("Errore di rete (${e.javaClass.simpleName}).")
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private fun errorFor(code: Int, s3Code: String?): S3Exception {
+        val detail = if (s3Code != null) "HTTP $code, $s3Code" else "HTTP $code"
+        val msg = when {
+            s3Code == "InvalidAccessKeyId" -> "Access key non riconosciuta dal server ($detail)."
+            s3Code == "SignatureDoesNotMatch" -> "Secret key sbagliata: la firma non è valida ($detail)."
+            s3Code == "AccessDenied" -> "Accesso negato: le chiavi non possono leggere questo bucket ($detail)."
+            s3Code == "NoSuchBucket" -> "Il bucket «${cfg.bucket}» non esiste ($detail)."
+            s3Code == "AuthorizationHeaderMalformed" || s3Code == "AuthorizationQueryParametersError" ->
+                "Richiesta rifiutata: controlla la regione ($detail)."
+            s3Code == "PermanentRedirect" || code == 301 || code == 307 ->
+                "Il bucket va raggiunto con un altro endpoint o stile di indirizzo ($detail)."
+            code == 403 -> "Chiavi non valide o senza permesso di lettura ($detail)."
+            code == 404 -> "Non trovato ($detail)."
+            else -> "Errore del server ($detail)."
+        }
+        return S3Exception(msg, code, s3Code)
+    }
+
+    companion object {
+        private fun parse(xml: ByteArray): Element {
+            val factory = DocumentBuilderFactory.newInstance()
+            factory.isNamespaceAware = false
+            try {
+                factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
+            } catch (e: Exception) {
+                // non tutti i parser lo supportano: le risposte S3 non hanno DOCTYPE
+            }
+            return factory.newDocumentBuilder().parse(ByteArrayInputStream(xml)).documentElement
+        }
+
+        private fun Node.name() = (localName ?: nodeName).substringAfter(':')
+
+        private fun Element.children(): List<Element> {
+            val out = mutableListOf<Element>()
+            val nodes = childNodes
+            for (i in 0 until nodes.length) {
+                val n = nodes.item(i)
+                if (n is Element) out += n
+            }
+            return out
+        }
+
+        private fun Element.childText(name: String): String? =
+            children().firstOrNull { it.name() == name }?.textContent
+
+        /** Legge una risposta di ListObjectsV2 guardando solo i figli diretti della radice. */
+        fun parseListPage(xml: ByteArray): ListPage {
+            val root = try {
+                parse(xml)
+            } catch (e: Exception) {
+                throw S3Exception("Risposta del server non leggibile.")
+            }
+            val folders = mutableListOf<String>()
+            val files = mutableListOf<S3File>()
+            var truncated = false
+            var token: String? = null
+            for (el in root.children()) {
+                when (el.name()) {
+                    "CommonPrefixes" -> el.childText("Prefix")?.let { folders += it }
+                    "Contents" -> el.childText("Key")?.let { key ->
+                        files += S3File(key, el.childText("Size")?.trim()?.toLongOrNull() ?: 0L)
+                    }
+                    "IsTruncated" -> truncated = el.textContent.trim().equals("true", ignoreCase = true)
+                    "NextContinuationToken" -> token = el.textContent
+                }
+            }
+            return ListPage(folders, files, if (truncated) token else null)
+        }
+
+        fun parseErrorCode(xml: ByteArray): String? = try {
+            if (xml.isEmpty()) null else parse(xml).let { r -> r.childText("Code") ?: r.takeIf { it.name() == "Code" }?.textContent }
+        } catch (e: Exception) {
+            null
+        }
+    }
+}

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Xena</string>
+    <string name="settings">Impostazioni</string>
+    <string name="refresh">Aggiorna</string>
+    <string name="play_folder">Suona questa cartella</string>
+    <string name="previous">Brano precedente</string>
+    <string name="next">Brano successivo</string>
+    <string name="play_pause">Play o pausa</string>
+    <string name="endpoint">Endpoint</string>
+    <string name="region">Regione</string>
+    <string name="bucket">Bucket</string>
+    <string name="root">Cartella iniziale (facoltativa)</string>
+    <string name="access_key">Access key</string>
+    <string name="secret_key">Secret key</string>
+    <string name="virtual_host">Indirizzi in stile virtual-host (bucket.endpoint)</string>
+    <string name="import_conf">Importa rclone.conf</string>
+    <string name="test">Prova la connessione</string>
+    <string name="save">Salva</string>
+    <string name="keys_note">Le chiavi restano solo su questo telefono, cifrate. Meglio una coppia di chiavi in sola lettura, limitata al bucket della musica.</string>
+</resources>

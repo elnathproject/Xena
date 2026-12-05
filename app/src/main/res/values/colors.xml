@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="xena_primary">#3B2A5C</color>
+    <color name="xena_primary_dark">#24183A</color>
+    <color name="xena_accent">#E0A43A</color>
+    <color name="xena_icon_bg">#3B2A5C</color>
+</resources>
