@@ -6,7 +6,8 @@
     python3 drive.py <debug APK> <output folder>
 
 Clean status bar (demo mode), settings filled in with example values, then the real
-test server, the library, an album playing and the media controls in the notification shade.
+test server, the library, an album playing and the media controls in the notification shade
+and on the lock screen.
 """
 import os
 import subprocess
@@ -15,8 +16,8 @@ import time
 import xml.etree.ElementTree as ET
 
 PKG = "com.ciccarelli.xena"
-SERVER = "https://10.0.2.2:8443/"
-EXAMPLE_URL = "https://cloud.example.com/remote.php/dav/files/demo/Music/"
+SERVER = "https://cloud.example.com:8443/"
+EXAMPLE_URL = "https://cloud.example.com/music/"
 ALBUM = "Elm Quartet - Night Studies"
 TRACK = "Glass Garden"
 
@@ -84,12 +85,18 @@ def hide_keyboard():
         time.sleep(0.8)
 
 
-def shot(out, name):
+def shot(out, name, height=None):
+    """Saves the screen; with height, only its top part (cropped with ffmpeg)."""
     time.sleep(1.5)
     png = subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, check=True).stdout
-    with open(os.path.join(out, name), "wb") as f:
+    path = os.path.join(out, name)
+    with open(path, "wb") as f:
         f.write(png)
-    print("screenshot", name, len(png), "bytes")
+    if height:
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", path, "-vf", f"crop=iw:{height}:0:0",
+                        path + ".png"], check=True)
+        os.replace(path + ".png", path)
+    print("screenshot", name, os.path.getsize(path), "bytes")
 
 
 def demo_status_bar():
@@ -98,7 +105,7 @@ def demo_status_bar():
         "-e command enter",
         "-e command clock -e hhmm 1000",
         "-e command battery -e level 100 -e plugged false",
-        "-e command network -e wifi show -e level 4",
+        "-e command network -e wifi show -e level 4 -e fully true",
         "-e command network -e mobile show -e datatype none -e level 4",
         "-e command notifications -e visible false",
     ):
@@ -134,10 +141,18 @@ def main():
     time.sleep(25)  # let the cover load and the progress bar move
     shot(out, "2-playing.png")
 
+    # media controls in the notification shade, above the emulator's own notifications
     sh("cmd statusbar expand-notifications")
     time.sleep(2)
-    shot(out, "3-notification.png")
+    shot(out, "3-notification.png", height=1000)
     sh("cmd statusbar collapse")
+
+    # lock screen: screen off and on again
+    sh("input keyevent 26")
+    time.sleep(2)
+    sh("input keyevent 224")
+    time.sleep(3)
+    shot(out, "5-lock-screen.png")
 
 
 if __name__ == "__main__":

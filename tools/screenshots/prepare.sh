@@ -4,11 +4,12 @@
 #
 # Prepares the README screenshots (run by .github/workflows/screenshots.yml):
 #  - a sample library of invented albums, made of quiet tones with generated cover art;
-#  - a throwaway certificate authority and a certificate for 10.0.2.2 (the host seen from the emulator);
+#  - a throwaway certificate authority and a certificate for cloud.example.com, a name that a local
+#    dnsmasq resolves to 10.0.2.2 (the host seen from the emulator, started with -dns-server 127.0.0.2);
 #  - a debug overlay, picked up by app/build.gradle.kts through XENA_SCREENSHOT_DIR, that makes the
 #    debug APK trust that authority (Xena only accepts WebDAV over HTTPS);
 #  - an rclone WebDAV server on https://127.0.0.1:8443/, left running in the background.
-# Needs ffmpeg, openssl and rclone.  Usage: bash prepare.sh <work folder>
+# Needs ffmpeg, openssl, rclone and dnsmasq.  Usage: bash prepare.sh <work folder>
 set -euo pipefail
 W=${1:?work folder}
 mkdir -p "$W/lib" "$W/cert" "$W/overlay/res/raw" "$W/overlay/res/xml"
@@ -17,8 +18,8 @@ mkdir -p "$W/lib" "$W/cert" "$W/overlay/res/raw" "$W/overlay/res/xml"
 cd "$W/cert"
 openssl req -x509 -newkey rsa:2048 -nodes -keyout ca.key -out ca.pem -days 2 -subj "/CN=Xena screenshots CA" \
   -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign,cRLSign" 2>/dev/null
-openssl req -newkey rsa:2048 -nodes -keyout server.key -out server.csr -subj "/CN=10.0.2.2" 2>/dev/null
-printf 'subjectAltName=IP:10.0.2.2,IP:127.0.0.1\nextendedKeyUsage=serverAuth\nbasicConstraints=CA:FALSE\n' > ext.cnf
+openssl req -newkey rsa:2048 -nodes -keyout server.key -out server.csr -subj "/CN=cloud.example.com" 2>/dev/null
+printf 'subjectAltName=DNS:cloud.example.com,IP:10.0.2.2,IP:127.0.0.1\nextendedKeyUsage=serverAuth\nbasicConstraints=CA:FALSE\n' > ext.cnf
 openssl x509 -req -in server.csr -CA ca.pem -CAkey ca.key -CAcreateserial -out server.pem -days 2 -extfile ext.cnf 2>/dev/null
 
 # --- debug overlay: trust the throwaway authority besides the system ones
@@ -82,4 +83,7 @@ nohup rclone serve webdav "$W/lib" --addr 127.0.0.1:8443 --cert "$W/cert/server.
   > "$W/rclone.log" 2>&1 &
 for _ in $(seq 20); do curl -sf --cacert "$W/cert/ca.pem" -X PROPFIND -H "Depth: 1" https://127.0.0.1:8443/ >/dev/null && break; sleep 1; done
 curl -sf --cacert "$W/cert/ca.pem" -X PROPFIND -H "Depth: 1" https://127.0.0.1:8443/ | grep -io "<d:href>[^<]*" | head
+# --- DNS for the emulator: cloud.example.com is the test server, everything else goes on to 8.8.8.8
+sudo dnsmasq --listen-address=127.0.0.2 --bind-interfaces --port=53 --no-resolv --server=8.8.8.8 \
+  --address=/cloud.example.com/10.0.2.2 --pid-file="$W/dnsmasq.pid"
 echo "XENA_SCREENSHOT_DIR=$W/overlay" >> "${GITHUB_ENV:-/dev/null}"
