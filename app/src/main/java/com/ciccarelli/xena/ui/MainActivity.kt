@@ -8,6 +8,7 @@ import android.Manifest
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -17,6 +18,7 @@ import android.view.ViewGroup
 import android.widget.BaseAdapter
 import android.widget.Button
 import android.widget.HorizontalScrollView
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.PopupMenu
@@ -57,6 +59,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var playFolder: Button
     private lateinit var playerBar: View
     private lateinit var nowPlaying: TextView
+    private lateinit var cover: ImageView
+    private var coverHash: Int? = null // artwork currently shown, to decode it only when it changes
     private lateinit var playPause: Button
     private lateinit var progress: SeekBar
 
@@ -100,6 +104,8 @@ class MainActivity : ComponentActivity() {
         playFolder = findViewById(R.id.play_folder)
         playerBar = findViewById(R.id.player_bar)
         nowPlaying = findViewById(R.id.now_playing)
+        cover = findViewById(R.id.cover)
+        cover.clipToOutline = true // rounded corners from bg_cover
         playPause = findViewById(R.id.play_pause)
         progress = findViewById(R.id.progress)
         prefix = savedInstanceState?.getString("prefix") ?: ""
@@ -339,8 +345,31 @@ class MainActivity : ComponentActivity() {
         }
         playerBar.visibility = View.VISIBLE
         nowPlaying.text = c.mediaMetadata.title ?: ""
+        showCover(c.mediaMetadata.artworkData)
         playPause.text = if (c.isPlaying) "⏸" else "▶"
         updateProgress()
+    }
+
+    /** Shows the cover art embedded in the track (the same one the media widget shows). */
+    private fun showCover(data: ByteArray?) {
+        val hash = data?.contentHashCode()
+        if (hash == coverHash) return
+        coverHash = hash
+        val bitmap = data?.let { decodeCover(it) }
+        cover.setImageBitmap(bitmap)
+        cover.visibility = if (bitmap != null) View.VISIBLE else View.GONE
+    }
+
+    /** Decodes the image scaled down to about the size of the box, to keep memory low. */
+    private fun decodeCover(data: ByteArray): android.graphics.Bitmap? {
+        val target = (64 * resources.displayMetrics.density).toInt()
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(data, 0, data.size, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        var sample = 1
+        while (minOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= target) sample *= 2
+        val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+        return BitmapFactory.decodeByteArray(data, 0, data.size, opts)
     }
 
     private fun updateProgress() {

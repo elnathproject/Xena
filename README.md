@@ -8,7 +8,7 @@ License: GPL-3.0-or-later (see `LICENSE`). The interface is in English, with an 
 
 There was no free and open-source Android music player that talks to S3 directly. The alternatives tried before writing Xena all fell short: rclone-based apps play one track at a time and stop at the end of each track; serving the bucket over WebDAV to another player works but needs two apps and a server to start every time; popular players such as VLC or Musicolet do not read S3 or WebDAV at all. Xena reads both, so the same app works with an S3 bucket and with any WebDAV share.
 
-## Features (version 0.4.0)
+## Features (version 0.4.1)
 
 - **Two kinds of source,** chosen at the top of the settings; both stay saved and switching back and forth needs no retyping:
   - **S3:** endpoint, region, bucket, starting folder, access key and secret key. The bucket can be picked from a drop-down list fetched from the server (`ListBuckets`, run automatically after an import) or typed in by hand when the keys are not allowed to list buckets.
@@ -16,7 +16,7 @@ There was no free and open-source Android music player that talks to S3 directly
 - **Import from `rclone.conf`:** sections with `type = s3` or `type = webdav` (the WebDAV password, which rclone stores obscured, is decoded). After an import the app offers to delete the file, which holds the credentials almost in clear text. A button tests the connection.
 - **Folder browsing:** tap a folder to open it; go up with the «Parent folder» row at the top of the list, the back button or the breadcrumb chips. The app reopens the last folder you visited. Tapping the title in the player opens the folder of the track that is playing. Names are sorted naturally (`2 - …` before `10 - …`), ignoring case and accents. Only mp3, flac, m4a, ogg, opus and wav files are listed; hidden files and macOS `._*` files are skipped.
 - **Play this folder:** all the tracks of the folder in order; tapping a track starts from it and carries on with the following ones.
-- **Player bar** at the bottom of the screen with previous, play/pause, next and a progress bar that can be dragged to move within the track.
+- **Player bar** at the bottom of the screen with the cover art embedded in the track (when there is one), previous, play/pause, next and a progress bar that can be dragged to move within the track.
 - **Background playback** with controls in the notification and on the lock screen; playback pauses when headphones are unplugged.
 
 ## How it works
