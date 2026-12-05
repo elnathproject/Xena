@@ -99,7 +99,7 @@
         android:divider="@null"
         android:paddingHorizontal="10dp"
         android:paddingTop="4dp"
-        android:selector="@android:color/transparent" />
+        android:listSelector="@android:color/transparent" />
 
     <!-- Lettore: titolo, comandi, avanzamento -->
     <LinearLayout
