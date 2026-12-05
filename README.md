@@ -2,19 +2,19 @@
 
 An Android music player that streams a personal music collection straight from an S3-compatible bucket or a WebDAV server (Nextcloud, ownCloud, a NAS, `rclone serve webdav`…), with no server of its own in between. Browse the folders and play a whole folder from start to finish, also with the screen off.
 
-License: GPL-3.0-or-later (see `LICENSE`). The app's interface is in Italian.
+License: GPL-3.0-or-later (see `LICENSE`). The interface is in English, with an Italian translation used when the phone is set to Italian (`app/src/main/res/values-it/`).
 
 ## Why
 
 There was no free and open-source Android music player that talks to S3 directly. The alternatives tried before writing Xena all fell short: rclone-based apps play one track at a time and stop at the end of each track; serving the bucket over WebDAV to another player works but needs two apps and a server to start every time; popular players such as VLC or Musicolet do not read S3 or WebDAV at all. Xena reads both, so the same app works with an S3 bucket and with any WebDAV share.
 
-## Features (version 0.3.1)
+## Features (version 0.4.0)
 
 - **Two kinds of source,** chosen at the top of the settings; both stay saved and switching back and forth needs no retyping:
   - **S3:** endpoint, region, bucket, starting folder, access key and secret key. The bucket can be picked from a drop-down list fetched from the server (`ListBuckets`, run automatically after an import) or typed in by hand when the keys are not allowed to list buckets.
   - **WebDAV:** address of the WebDAV folder (HTTPS only), user name, password and starting folder. For Nextcloud the address is `https://<server>/remote.php/dav/files/<user>/`.
 - **Import from `rclone.conf`:** sections with `type = s3` or `type = webdav` (the WebDAV password, which rclone stores obscured, is decoded). After an import the app offers to delete the file, which holds the credentials almost in clear text. A button tests the connection.
-- **Folder browsing:** tap a folder to open it; go up with the «Cartella superiore» row at the top of the list, the back button or the breadcrumb chips. The app reopens the last folder you visited. Tapping the title in the player opens the folder of the track that is playing. Names are sorted naturally (`2 - …` before `10 - …`), ignoring case and accents. Only mp3, flac, m4a, ogg, opus and wav files are listed; hidden files and macOS `._*` files are skipped.
+- **Folder browsing:** tap a folder to open it; go up with the «Parent folder» row at the top of the list, the back button or the breadcrumb chips. The app reopens the last folder you visited. Tapping the title in the player opens the folder of the track that is playing. Names are sorted naturally (`2 - …` before `10 - …`), ignoring case and accents. Only mp3, flac, m4a, ogg, opus and wav files are listed; hidden files and macOS `._*` files are skipped.
 - **Play this folder:** all the tracks of the folder in order; tapping a track starts from it and carries on with the following ones.
 - **Player bar** at the bottom of the screen with previous, play/pause, next and a progress bar that can be dragged to move within the track.
 - **Background playback** with controls in the notification and on the lock screen; playback pauses when headphones are unplugged.

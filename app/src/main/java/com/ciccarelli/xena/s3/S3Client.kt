@@ -7,6 +7,7 @@ package com.ciccarelli.xena.s3
 import com.ciccarelli.xena.source.Listing
 import com.ciccarelli.xena.source.MusicSource
 import com.ciccarelli.xena.source.Playable
+import com.ciccarelli.xena.source.Problem
 import com.ciccarelli.xena.source.RemoteFile
 import com.ciccarelli.xena.source.SourceConfig
 import com.ciccarelli.xena.source.SourceException
@@ -55,7 +56,12 @@ data class S3Config(
 }
 
 /** Errore S3, con il codice d'errore restituito dal server (per esempio «AccessDenied»). */
-class S3Exception(message: String, httpCode: Int = 0, val s3Code: String? = null) : SourceException(message, httpCode)
+class S3Exception(
+    problem: Problem,
+    vararg args: String,
+    httpCode: Int = 0,
+    val s3Code: String? = null,
+) : SourceException(problem, *args, httpCode = httpCode)
 
 /** Una pagina di ListObjectsV2: sottocartelle (prefissi con la barra finale) e file. */
 data class ListPage(val folders: List<String>, val files: List<RemoteFile>, val nextToken: String?)
@@ -115,7 +121,7 @@ class S3Client(
             folders += page.folders
             files += page.files
             token = page.nextToken
-            if (++pages > 10_000) throw S3Exception("Elenco della cartella troppo lungo o in ciclo.")
+            if (++pages > 10_000) throw S3Exception(Problem.LISTING_TOO_LONG)
         } while (token != null)
         return Listing(folders, files)
     }
@@ -136,15 +142,15 @@ class S3Client(
         } catch (e: S3Exception) {
             throw e
         } catch (e: UnknownHostException) {
-            throw S3Exception("Endpoint irraggiungibile: ${cfg.host}. Controlla l'indirizzo e la connessione.")
+            throw S3Exception(Problem.UNREACHABLE, cfg.host)
         } catch (e: ConnectException) {
-            throw S3Exception("Endpoint irraggiungibile: ${cfg.host}. Controlla l'indirizzo e la connessione.")
+            throw S3Exception(Problem.UNREACHABLE, cfg.host)
         } catch (e: SocketTimeoutException) {
-            throw S3Exception("Il server ${cfg.host} non risponde (tempo scaduto).")
+            throw S3Exception(Problem.TIMEOUT, cfg.host)
         } catch (e: SSLException) {
-            throw S3Exception("Connessione sicura con ${cfg.host} non riuscita.")
+            throw S3Exception(Problem.TLS, cfg.host)
         } catch (e: IOException) {
-            throw S3Exception("Errore di rete (${e.javaClass.simpleName}).")
+            throw S3Exception(Problem.NETWORK, e.javaClass.simpleName)
         } finally {
             conn.disconnect()
         }
@@ -152,20 +158,20 @@ class S3Client(
 
     private fun errorFor(code: Int, s3Code: String?): S3Exception {
         val detail = if (s3Code != null) "HTTP $code, $s3Code" else "HTTP $code"
-        val msg = when {
-            s3Code == "InvalidAccessKeyId" -> "Access key non riconosciuta dal server ($detail)."
-            s3Code == "SignatureDoesNotMatch" -> "Secret key sbagliata: la firma non è valida ($detail)."
-            s3Code == "AccessDenied" -> "Accesso negato: le chiavi non possono leggere questo bucket ($detail)."
-            s3Code == "NoSuchBucket" -> "Il bucket «${cfg.bucket}» non esiste ($detail)."
+        val args = arrayOf(detail)
+        return when {
+            s3Code == "InvalidAccessKeyId" -> S3Exception(Problem.S3_UNKNOWN_ACCESS_KEY, *args, httpCode = code, s3Code = s3Code)
+            s3Code == "SignatureDoesNotMatch" -> S3Exception(Problem.S3_WRONG_SECRET, *args, httpCode = code, s3Code = s3Code)
+            s3Code == "AccessDenied" -> S3Exception(Problem.S3_ACCESS_DENIED, *args, httpCode = code, s3Code = s3Code)
+            s3Code == "NoSuchBucket" -> S3Exception(Problem.S3_NO_SUCH_BUCKET, cfg.bucket, detail, httpCode = code, s3Code = s3Code)
             s3Code == "AuthorizationHeaderMalformed" || s3Code == "AuthorizationQueryParametersError" ->
-                "Richiesta rifiutata: controlla la regione ($detail)."
+                S3Exception(Problem.S3_CHECK_REGION, *args, httpCode = code, s3Code = s3Code)
             s3Code == "PermanentRedirect" || code == 301 || code == 307 ->
-                "Il bucket va raggiunto con un altro endpoint o stile di indirizzo ($detail)."
-            code == 403 -> "Chiavi non valide o senza permesso di lettura ($detail)."
-            code == 404 -> "Non trovato ($detail)."
-            else -> "Errore del server ($detail)."
+                S3Exception(Problem.S3_OTHER_ENDPOINT, *args, httpCode = code, s3Code = s3Code)
+            code == 403 -> S3Exception(Problem.S3_FORBIDDEN, *args, httpCode = code, s3Code = s3Code)
+            code == 404 -> S3Exception(Problem.NOT_FOUND, *args, httpCode = code, s3Code = s3Code)
+            else -> S3Exception(Problem.SERVER_ERROR, *args, httpCode = code, s3Code = s3Code)
         }
-        return S3Exception(msg, code, s3Code)
     }
 
     companion object {
@@ -200,7 +206,7 @@ class S3Client(
             val root = try {
                 parse(xml)
             } catch (e: Exception) {
-                throw S3Exception("Risposta del server non leggibile.")
+                throw S3Exception(Problem.UNREADABLE_RESPONSE)
             }
             val folders = mutableListOf<String>()
             val files = mutableListOf<RemoteFile>()
@@ -224,7 +230,7 @@ class S3Client(
             val root = try {
                 parse(xml)
             } catch (e: Exception) {
-                throw S3Exception("Risposta del server non leggibile.")
+                throw S3Exception(Problem.UNREADABLE_RESPONSE)
             }
             return root.children().filter { it.name() == "Buckets" }
                 .flatMap { it.children() }

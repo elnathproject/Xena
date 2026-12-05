@@ -1,32 +1,130 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Default texts, in English. The Italian translation is in values-it/strings.xml:
+     every string here must exist there too, with the same placeholders. -->
 <resources>
-    <string name="app_name">Xena</string>
-    <string name="settings">Impostazioni</string>
-    <string name="refresh">Aggiorna</string>
+    <string name="app_name" translatable="false">Xena</string>
+
+    <!-- Main screen -->
+    <string name="settings">Settings</string>
+    <string name="refresh">Refresh</string>
     <string name="menu">Menu</string>
-    <string name="play_folder">Suona questa cartella</string>
-    <string name="previous">Brano precedente</string>
-    <string name="next">Brano successivo</string>
-    <string name="play_pause">Play o pausa</string>
-    <string name="seek">Posizione nel brano</string>
-    <string name="endpoint">Endpoint</string>
-    <string name="region">Regione</string>
-    <string name="bucket">Bucket</string>
-    <string name="fetch_buckets">Elenco</string>
-    <string name="up">Cartella superiore</string>
-    <string name="root">Cartella iniziale (facoltativa)</string>
-    <string name="access_key">Access key</string>
-    <string name="secret_key">Secret key</string>
-    <string name="virtual_host">Indirizzi in stile virtual-host (bucket.endpoint)</string>
-    <string name="import_conf">Importa rclone.conf</string>
-    <string name="test">Prova la connessione</string>
-    <string name="save">Salva</string>
-    <string name="keys_note">Le credenziali restano solo su questo telefono, cifrate. Meglio credenziali in sola lettura, limitate alla cartella della musica.</string>
+    <string name="play_folder">Play this folder</string>
+    <string name="previous">Previous track</string>
+    <string name="next">Next track</string>
+    <string name="play_pause">Play or pause</string>
+    <string name="seek">Position in the track</string>
+    <string name="up">Parent folder</string>
+    <string name="no_settings">Enter the access details from the ⋮ menu → Settings.</string>
+    <string name="loading">Loading…</string>
+    <string name="no_tracks">No tracks in this folder.</string>
+    <string name="empty_folder">Empty folder.</string>
+    <string name="player_not_ready">The player is not ready yet: try again in a moment.</string>
+    <plurals name="count_tracks">
+        <item quantity="one">%d track</item>
+        <item quantity="other">%d tracks</item>
+    </plurals>
+    <plurals name="count_folders">
+        <item quantity="one">%d folder</item>
+        <item quantity="other">%d folders</item>
+    </plurals>
+    <plurals name="count_other_files">
+        <item quantity="one">%d other file</item>
+        <item quantity="other">%d other files</item>
+    </plurals>
+
+    <!-- Playback errors -->
+    <string name="play_err_http">The server refused the track: check credentials and permissions.</string>
+    <string name="play_err_network">Network unavailable: the track cannot be loaded.</string>
+    <string name="play_err_format">Format not playable on this phone.</string>
+    <string name="play_err_other">Playback error (%1$s).</string>
+
+    <!-- Settings -->
+    <string name="import_conf">Import rclone.conf</string>
     <string name="type_s3">S3</string>
     <string name="type_webdav">WebDAV</string>
-    <string name="endpoint_hint">s3.example.com</string>
-    <string name="dav_url">Indirizzo WebDAV (https)</string>
-    <string name="dav_url_hint">https://cloud.example.com/remote.php/dav/files/nome/</string>
-    <string name="dav_user">Nome utente</string>
+    <string name="endpoint">Endpoint</string>
+    <string name="endpoint_hint" translatable="false">s3.example.com</string>
+    <string name="region">Region</string>
+    <string name="bucket">Bucket</string>
+    <string name="fetch_buckets">List</string>
+    <string name="root">Starting folder (optional)</string>
+    <string name="access_key">Access key</string>
+    <string name="secret_key">Secret key</string>
+    <string name="virtual_host">Virtual-host style addresses (bucket.endpoint)</string>
+    <string name="dav_url">WebDAV address (https)</string>
+    <string name="dav_url_hint">https://cloud.example.com/remote.php/dav/files/name/</string>
+    <string name="dav_user">User name</string>
     <string name="dav_password">Password</string>
+    <string name="keys_note">The credentials stay only on this phone, encrypted. Read-only credentials, limited to the music folder, are best.</string>
+    <string name="test">Test the connection</string>
+    <string name="save">Save</string>
+    <string name="saved">Settings saved.</string>
+
+    <string name="missing_endpoint">The endpoint is missing.</string>
+    <string name="missing_region">The region is missing.</string>
+    <string name="missing_bucket">The bucket is missing: pick it with «List» or type it in.</string>
+    <string name="missing_access_key">The access key is missing.</string>
+    <string name="missing_secret_key">The secret key is missing.</string>
+    <string name="missing_keys_for_buckets">Access key and secret key are needed to list the buckets.</string>
+    <string name="missing_dav_url">The WebDAV address is missing.</string>
+    <string name="invalid_dav_url">Invalid WebDAV address.</string>
+
+    <string name="testing">Testing…</string>
+    <plurals name="test_ok">
+        <item quantity="one">Connection successful: the starting folder contains %d item.</item>
+        <item quantity="other">Connection successful: the starting folder contains %d items.</item>
+    </plurals>
+    <string name="test_ok_more">Connection successful: the starting folder contains more than %d items.</string>
+
+    <string name="fetching_buckets">Looking for buckets…</string>
+    <string name="no_bucket_permission">These keys are not allowed to list the buckets: type the name in.</string>
+    <string name="no_buckets">No bucket visible with these keys.</string>
+    <string name="bucket_found">Bucket found: «%1$s». Check the details and save.</string>
+    <plurals name="buckets_found">
+        <item quantity="one">%d bucket found: pick it from the menu.</item>
+        <item quantity="other">%d buckets found: pick one from the menu.</item>
+    </plurals>
+
+    <string name="file_unreadable">Cannot read the file (%1$s).</string>
+    <string name="conf_encrypted">The rclone.conf file is encrypted with a password: Xena cannot read it. Use an unencrypted configuration or enter the details by hand.</string>
+    <string name="conf_none">The file contains no configuration of type s3 or webdav.</string>
+    <string name="conf_which">Which configuration?</string>
+    <string name="cancel">Cancel</string>
+    <string name="conf_token">The configuration «%1$s» uses a token: Xena only accepts a user name and password.</string>
+    <string name="conf_bad_password">The WebDAV password in the rclone.conf file cannot be read.</string>
+    <string name="conf_imported">Imported the configuration «%1$s». Check the details and save.</string>
+    <string name="conf_imported_fetching">Imported the configuration «%1$s». Looking for buckets…</string>
+    <string name="conf_delete_title">Delete the file?</string>
+    <string name="conf_delete_message">The rclone.conf file holds the credentials almost in clear text. Now that they are in the app, it is best to delete it from the phone.</string>
+    <string name="conf_delete">Delete</string>
+    <string name="conf_keep">Keep it</string>
+    <string name="conf_deleted">File deleted.</string>
+    <string name="conf_not_deleted">Cannot delete it from here: remove it with the file manager.</string>
+
+    <!-- Source errors (source/Source.kt, Problem) -->
+    <string name="err_generic">Error.</string>
+    <string name="err_unreachable">Server unreachable: %1$s. Check the address and the connection.</string>
+    <string name="err_timeout">The server %1$s does not answer (timed out).</string>
+    <string name="err_tls">Secure connection with %1$s failed.</string>
+    <string name="err_network">Network error (%1$s).</string>
+    <string name="err_unreadable_response">Unreadable server response.</string>
+    <string name="err_response_too_large">Server response too large.</string>
+    <string name="err_listing_too_long">Folder listing too long or looping.</string>
+    <string name="err_s3_unknown_access_key">Access key not recognised by the server (%1$s).</string>
+    <string name="err_s3_wrong_secret">Wrong secret key: the signature is not valid (%1$s).</string>
+    <string name="err_s3_access_denied">Access denied: the keys cannot read this bucket (%1$s).</string>
+    <string name="err_s3_no_such_bucket">The bucket «%1$s» does not exist (%2$s).</string>
+    <string name="err_s3_check_region">Request refused: check the region (%1$s).</string>
+    <string name="err_s3_other_endpoint">The bucket must be reached through another endpoint or address style (%1$s).</string>
+    <string name="err_s3_forbidden">Invalid keys or no read permission (%1$s).</string>
+    <string name="err_not_found">Not found (%1$s).</string>
+    <string name="err_server">Server error (%1$s).</string>
+    <string name="err_dav_auth">Wrong user name or password (HTTP 401).</string>
+    <string name="err_dav_forbidden">Access to this folder denied (HTTP 403).</string>
+    <string name="err_dav_not_found">Folder not found: check the address and the starting folder (HTTP 404).</string>
+    <string name="err_dav_not_webdav">The address does not answer as a WebDAV server (HTTP %1$s): check the URL.</string>
+    <string name="err_dav_redirect">The server redirects to another address (HTTP %1$s): check the URL.</string>
+    <string name="err_dav_not_multistatus">Unreadable server response: is the address really WebDAV?</string>
+    <string name="err_dav_https_only">An https:// address is needed: Xena does not send the password in clear text.</string>
+    <string name="err_dav_bad_url">Invalid server address.</string>
 </resources>

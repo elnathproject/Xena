@@ -33,10 +33,8 @@ data class RcloneRemote(val name: String, val values: Map<String, String>) {
 }
 
 object RcloneConf {
-    class Encrypted : IllegalArgumentException(
-        "Il file rclone.conf è cifrato con una password: Xena non può leggerlo. " +
-            "Usa una configurazione non cifrata oppure inserisci i dati a mano.",
-    )
+    /** File cifrato con una password: Xena non può leggerlo (testo per l'utente nelle risorse). */
+    class Encrypted : IllegalArgumentException("Encrypted rclone.conf")
 
     fun parse(text: String): List<RcloneRemote> {
         if (text.contains("RCLONE_ENCRYPT_V0:")) throw Encrypted()
@@ -70,7 +68,8 @@ object RcloneConf {
     /** Le sezioni che Xena sa usare: type = s3 e type = webdav. */
     fun usableRemotes(text: String) = parse(text).filter { it.isS3 || it.isWebDav }
 
-    class BadPassword : IllegalArgumentException("La password WebDAV nel file rclone.conf non è leggibile.")
+    /** Password WebDAV non leggibile (testo per l'utente nelle risorse). */
+    class BadPassword : IllegalArgumentException("Unreadable obscured password")
 
     /**
      * Toglie la «mascheratura» con cui rclone salva le password (rclone obscure): AES-256-CTR con una

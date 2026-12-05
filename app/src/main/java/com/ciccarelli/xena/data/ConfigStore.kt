@@ -61,7 +61,7 @@ class ConfigStore(context: Context) {
         when (c) {
             is S3Config -> saveS3(c)
             is WebDavConfig -> saveWebDav(c)
-            else -> throw IllegalArgumentException("Sorgente sconosciuta.")
+            else -> throw IllegalArgumentException("Unknown source")
         }
     }
 

@@ -154,7 +154,7 @@ class MainActivity : ComponentActivity() {
         val cfg = ConfigStore(this).load()
         if (cfg == null) {
             showHeader(null, "")
-            showStatus("Inserisci i dati di accesso dal menu ⋮ → Impostazioni.")
+            showStatus(getString(R.string.no_settings))
             if (!settingsOpened) {
                 settingsOpened = true // solo al primo avvio: tornando indietro non si riapre in ciclo
                 startActivity(Intent(this, SettingsActivity::class.java))
@@ -217,7 +217,7 @@ class MainActivity : ComponentActivity() {
         val current = prefix
         showHeader(cfg, current)
         subtitleView.text = ""
-        showStatus("Caricamento…")
+        showStatus(getString(R.string.loading))
         playFolder.isEnabled = false
         content = Library.Content(emptyList(), emptyList(), 0)
         adapter.notifyDataSetChanged()
@@ -268,37 +268,33 @@ class MainActivity : ComponentActivity() {
         result.onFailure {
             content = Library.Content(emptyList(), emptyList(), 0)
             adapter.notifyDataSetChanged()
-            showStatus(it.message ?: "Errore.")
+            showStatus(describe(it))
             return
         }
         content = result.getOrThrow()
         adapter.notifyDataSetChanged()
         playFolder.isEnabled = content.tracks.isNotEmpty()
         subtitleView.text = listOfNotNull(
-            count(content.tracks.size, "brano", "brani"),
-            count(content.folders.size, "cartella", "cartelle"),
-            count(content.otherFiles, "altro file", "altri file"),
+            count(R.plurals.count_tracks, content.tracks.size),
+            count(R.plurals.count_folders, content.folders.size),
+            count(R.plurals.count_other_files, content.otherFiles),
         ).joinToString(" · ")
         showStatus(
             when {
                 content.folders.isEmpty() && content.tracks.isEmpty() && content.otherFiles > 0 ->
-                    "Nessun brano in questa cartella."
-                content.folders.isEmpty() && content.tracks.isEmpty() -> "Cartella vuota."
+                    getString(R.string.no_tracks)
+                content.folders.isEmpty() && content.tracks.isEmpty() -> getString(R.string.empty_folder)
                 else -> ""
             },
         )
     }
 
-    private fun count(n: Int, one: String, many: String) = when (n) {
-        0 -> null
-        1 -> "1 $one"
-        else -> "$n $many"
-    }
+    private fun count(plural: Int, n: Int) = if (n == 0) null else resources.getQuantityString(plural, n, n)
 
     private fun playFrom(index: Int) {
         val c = controller
         if (c == null) {
-            Toast.makeText(this, "Il lettore non è ancora pronto: riprova tra un momento.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, R.string.player_not_ready, Toast.LENGTH_SHORT).show()
             connectController()
             return
         }
@@ -359,17 +355,17 @@ class MainActivity : ComponentActivity() {
 
     private fun playbackError(e: PlaybackException) = when (e.errorCode) {
         PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS ->
-            "Il server ha rifiutato il brano: controlla credenziali e permessi."
+            getString(R.string.play_err_http)
         PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
         PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT ->
-            "Rete non disponibile: il brano non si può caricare."
+            getString(R.string.play_err_network)
         PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED,
         PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED,
         PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
         PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,
         PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES ->
-            "Formato non riproducibile su questo telefono."
-        else -> "Errore di riproduzione (${e.errorCodeName})."
+            getString(R.string.play_err_format)
+        else -> getString(R.string.play_err_other, e.errorCodeName)
     }
 
     private fun askNotificationPermission() {

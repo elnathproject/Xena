@@ -8,6 +8,7 @@ import com.ciccarelli.xena.s3.SigV4
 import com.ciccarelli.xena.source.Listing
 import com.ciccarelli.xena.source.MusicSource
 import com.ciccarelli.xena.source.Playable
+import com.ciccarelli.xena.source.Problem
 import com.ciccarelli.xena.source.RemoteFile
 import com.ciccarelli.xena.source.SourceConfig
 import com.ciccarelli.xena.source.SourceException
@@ -98,7 +99,7 @@ class WebDavClient(private val cfg: WebDavConfig) : MusicSource {
                             val n = input.read(buf)
                             if (n < 0) break
                             out.write(buf, 0, n)
-                            if (out.size() > MAX_RESPONSE) throw SourceException("Risposta del server troppo grande.")
+                            if (out.size() > MAX_RESPONSE) throw SourceException(Problem.RESPONSE_TOO_LARGE)
                         }
                     }
                     out.toByteArray()
@@ -109,34 +110,33 @@ class WebDavClient(private val cfg: WebDavConfig) : MusicSource {
         } catch (e: SourceException) {
             throw e
         } catch (e: UnknownHostException) {
-            throw SourceException("Server irraggiungibile: ${cfg.host}. Controlla l'indirizzo e la connessione.")
+            throw SourceException(Problem.UNREACHABLE, cfg.host)
         } catch (e: ConnectException) {
-            throw SourceException("Server irraggiungibile: ${cfg.host}. Controlla l'indirizzo e la connessione.")
+            throw SourceException(Problem.UNREACHABLE, cfg.host)
         } catch (e: SocketTimeoutException) {
-            throw SourceException("Il server ${cfg.host} non risponde (tempo scaduto).")
+            throw SourceException(Problem.TIMEOUT, cfg.host)
         } catch (e: SSLException) {
-            throw SourceException("Connessione sicura con ${cfg.host} non riuscita.")
+            throw SourceException(Problem.TLS, cfg.host)
         } catch (e: IOException) {
-            throw SourceException("Errore di rete (${e.javaClass.simpleName}).")
+            throw SourceException(Problem.NETWORK, e.javaClass.simpleName)
         } catch (e: IllegalArgumentException) {
-            throw SourceException("Indirizzo del server non valido.")
+            throw SourceException(Problem.DAV_BAD_URL)
         }
     }
 
     private fun requireHttps() {
-        if (!cfg.isHttps) throw SourceException("Serve un indirizzo https://: Xena non manda la password in chiaro.")
+        if (!cfg.isHttps) throw SourceException(Problem.DAV_HTTPS_ONLY)
     }
 
     private fun errorFor(code: Int): SourceException {
-        val msg = when (code) {
-            401 -> "Nome utente o password non validi (HTTP 401)."
-            403 -> "Accesso negato a questa cartella (HTTP 403)."
-            404 -> "Cartella non trovata: controlla l'indirizzo e la cartella iniziale (HTTP 404)."
-            200, 405, 501 -> "L'indirizzo non risponde come un server WebDAV (HTTP $code): controlla l'URL."
-            301, 302, 307, 308 -> "Il server rimanda a un altro indirizzo (HTTP $code): controlla l'URL."
-            else -> "Errore del server (HTTP $code)."
+        return when (code) {
+            401 -> SourceException(Problem.DAV_AUTH, httpCode = code)
+            403 -> SourceException(Problem.DAV_FORBIDDEN, httpCode = code)
+            404 -> SourceException(Problem.DAV_NOT_FOUND, httpCode = code)
+            200, 405, 501 -> SourceException(Problem.DAV_NOT_WEBDAV, code.toString(), httpCode = code)
+            301, 302, 307, 308 -> SourceException(Problem.DAV_REDIRECT, code.toString(), httpCode = code)
+            else -> SourceException(Problem.SERVER_ERROR, "HTTP $code", httpCode = code)
         }
-        return SourceException(msg, code)
     }
 
     companion object {
@@ -202,9 +202,9 @@ class WebDavClient(private val cfg: WebDavConfig) : MusicSource {
             val root = try {
                 parse(xml)
             } catch (e: Exception) {
-                throw SourceException("Risposta del server non leggibile: l'indirizzo è davvero WebDAV?")
+                throw SourceException(Problem.DAV_NOT_MULTISTATUS)
             }
-            if (root.name() != "multistatus") throw SourceException("Risposta del server non WebDAV.")
+            if (root.name() != "multistatus") throw SourceException(Problem.DAV_NOT_MULTISTATUS)
             val base = requestPath.trimEnd('/') + "/"
             val self = percentDecode(requestPath).trimEnd('/')
             val folders = mutableListOf<String>()

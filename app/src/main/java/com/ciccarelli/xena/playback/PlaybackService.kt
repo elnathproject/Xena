@@ -45,8 +45,8 @@ class PlaybackService : MediaSessionService() {
             .setReadTimeoutMs(30_000)
         val resolving = ResolvingDataSource.Factory(http) { spec ->
             if (spec.uri.scheme == SCHEME) {
-                val key = spec.uri.getQueryParameter("k") ?: throw IOException("Brano senza chiave.")
-                val cfg = ConfigStore(this).load() ?: throw IOException("Impostazioni mancanti.")
+                val key = spec.uri.getQueryParameter("k") ?: throw IOException("Track without key")
+                val cfg = ConfigStore(this).load() ?: throw IOException("No settings")
                 val p = cfg.client().playable(key)
                 spec.withUri(Uri.parse(p.url)).withAdditionalHeaders(p.headers)
             } else {

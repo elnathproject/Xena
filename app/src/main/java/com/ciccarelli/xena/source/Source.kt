@@ -20,8 +20,43 @@ class Playable(val url: String, val headers: Map<String, String> = emptyMap()) {
     override fun toString() = "Playable(…)" // l'URL firmato e le intestazioni contengono credenziali
 }
 
-/** Errore con un messaggio in italiano da mostrare all'utente, senza credenziali né URL firmati. */
-open class SourceException(message: String, val httpCode: Int = 0) : IOException(message)
+/**
+ * Tipi di errore delle sorgenti. Il testo da mostrare sta nelle risorse dell'app (ui/Messages.kt),
+ * nella lingua del telefono; qui restano solo il tipo e i dettagli, mai credenziali o URL firmati.
+ */
+enum class Problem {
+    UNREACHABLE, // args: host
+    TIMEOUT, // args: host
+    TLS, // args: host
+    NETWORK, // args: nome dell'eccezione
+    UNREADABLE_RESPONSE,
+    RESPONSE_TOO_LARGE,
+    LISTING_TOO_LONG,
+    S3_UNKNOWN_ACCESS_KEY, // args: dettaglio HTTP
+    S3_WRONG_SECRET, // args: dettaglio HTTP
+    S3_ACCESS_DENIED, // args: dettaglio HTTP
+    S3_NO_SUCH_BUCKET, // args: bucket, dettaglio HTTP
+    S3_CHECK_REGION, // args: dettaglio HTTP
+    S3_OTHER_ENDPOINT, // args: dettaglio HTTP
+    S3_FORBIDDEN, // args: dettaglio HTTP
+    NOT_FOUND, // args: dettaglio HTTP
+    SERVER_ERROR, // args: dettaglio HTTP
+    DAV_AUTH,
+    DAV_FORBIDDEN,
+    DAV_NOT_FOUND,
+    DAV_NOT_WEBDAV, // args: codice HTTP
+    DAV_REDIRECT, // args: codice HTTP
+    DAV_NOT_MULTISTATUS,
+    DAV_HTTPS_ONLY,
+    DAV_BAD_URL,
+}
+
+/** Errore di una sorgente; [message] (in inglese) serve solo ai log, l'interfaccia usa [problem]. */
+open class SourceException(
+    val problem: Problem,
+    vararg val args: String,
+    val httpCode: Int = 0,
+) : IOException(problem.name + if (args.isEmpty()) "" else args.joinToString(", ", " (", ")"))
 
 /** Una sorgente della musica: elenca le cartelle e dice come leggere un brano. */
 interface MusicSource {

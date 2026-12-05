@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Traduzione italiana di values/strings.xml: stesse chiavi e stessi segnaposto. -->
+<resources>
+    <!-- Schermata principale -->
+    <string name="settings">Impostazioni</string>
+    <string name="refresh">Aggiorna</string>
+    <string name="menu">Menu</string>
+    <string name="play_folder">Suona questa cartella</string>
+    <string name="previous">Brano precedente</string>
+    <string name="next">Brano successivo</string>
+    <string name="play_pause">Play o pausa</string>
+    <string name="seek">Posizione nel brano</string>
+    <string name="up">Cartella superiore</string>
+    <string name="no_settings">Inserisci i dati di accesso dal menu ⋮ → Impostazioni.</string>
+    <string name="loading">Caricamento…</string>
+    <string name="no_tracks">Nessun brano in questa cartella.</string>
+    <string name="empty_folder">Cartella vuota.</string>
+    <string name="player_not_ready">Il lettore non è ancora pronto: riprova tra un momento.</string>
+    <plurals name="count_tracks">
+        <item quantity="one">%d brano</item>
+        <item quantity="other">%d brani</item>
+    </plurals>
+    <plurals name="count_folders">
+        <item quantity="one">%d cartella</item>
+        <item quantity="other">%d cartelle</item>
+    </plurals>
+    <plurals name="count_other_files">
+        <item quantity="one">%d altro file</item>
+        <item quantity="other">%d altri file</item>
+    </plurals>
+
+    <!-- Errori di riproduzione -->
+    <string name="play_err_http">Il server ha rifiutato il brano: controlla credenziali e permessi.</string>
+    <string name="play_err_network">Rete non disponibile: il brano non si può caricare.</string>
+    <string name="play_err_format">Formato non riproducibile su questo telefono.</string>
+    <string name="play_err_other">Errore di riproduzione (%1$s).</string>
+
+    <!-- Impostazioni -->
+    <string name="import_conf">Importa rclone.conf</string>
+    <string name="type_s3">S3</string>
+    <string name="type_webdav">WebDAV</string>
+    <string name="endpoint">Endpoint</string>
+    <string name="region">Regione</string>
+    <string name="bucket">Bucket</string>
+    <string name="fetch_buckets">Elenco</string>
+    <string name="root">Cartella iniziale (facoltativa)</string>
+    <string name="access_key">Access key</string>
+    <string name="secret_key">Secret key</string>
+    <string name="virtual_host">Indirizzi in stile virtual-host (bucket.endpoint)</string>
+    <string name="dav_url">Indirizzo WebDAV (https)</string>
+    <string name="dav_url_hint">https://cloud.example.com/remote.php/dav/files/nome/</string>
+    <string name="dav_user">Nome utente</string>
+    <string name="dav_password">Password</string>
+    <string name="keys_note">Le credenziali restano solo su questo telefono, cifrate. Meglio credenziali in sola lettura, limitate alla cartella della musica.</string>
+    <string name="test">Prova la connessione</string>
+    <string name="save">Salva</string>
+    <string name="saved">Impostazioni salvate.</string>
+
+    <string name="missing_endpoint">Manca l\'endpoint.</string>
+    <string name="missing_region">Manca la regione.</string>
+    <string name="missing_bucket">Manca il bucket: sceglilo con «Elenco» o scrivilo a mano.</string>
+    <string name="missing_access_key">Manca l\'access key.</string>
+    <string name="missing_secret_key">Manca la secret key.</string>
+    <string name="missing_keys_for_buckets">Servono access key e secret key per elencare i bucket.</string>
+    <string name="missing_dav_url">Manca l\'indirizzo WebDAV.</string>
+    <string name="invalid_dav_url">Indirizzo WebDAV non valido.</string>
+
+    <string name="testing">Prova in corso…</string>
+    <plurals name="test_ok">
+        <item quantity="one">Connessione riuscita: la cartella iniziale contiene %d elemento.</item>
+        <item quantity="other">Connessione riuscita: la cartella iniziale contiene %d elementi.</item>
+    </plurals>
+    <string name="test_ok_more">Connessione riuscita: la cartella iniziale contiene più di %d elementi.</string>
+
+    <string name="fetching_buckets">Cerco i bucket…</string>
+    <string name="no_bucket_permission">Queste chiavi non hanno il permesso di elencare i bucket: scrivi il nome a mano.</string>
+    <string name="no_buckets">Nessun bucket visibile con queste chiavi.</string>
+    <string name="bucket_found">Bucket trovato: «%1$s». Controlla i dati e salva.</string>
+    <plurals name="buckets_found">
+        <item quantity="one">%d bucket trovato: sceglilo dal menu.</item>
+        <item quantity="other">%d bucket trovati: sceglilo dal menu.</item>
+    </plurals>
+
+    <string name="file_unreadable">Impossibile leggere il file (%1$s).</string>
+    <string name="conf_encrypted">Il file rclone.conf è cifrato con una password: Xena non può leggerlo. Usa una configurazione non cifrata oppure inserisci i dati a mano.</string>
+    <string name="conf_none">Nel file non c\'è nessuna configurazione di tipo s3 o webdav.</string>
+    <string name="conf_which">Quale configurazione?</string>
+    <string name="cancel">Annulla</string>
+    <string name="conf_token">La configurazione «%1$s» usa un token: Xena accetta solo nome utente e password.</string>
+    <string name="conf_bad_password">La password WebDAV nel file rclone.conf non è leggibile.</string>
+    <string name="conf_imported">Importata la configurazione «%1$s». Controlla i dati e salva.</string>
+    <string name="conf_imported_fetching">Importata la configurazione «%1$s». Cerco i bucket…</string>
+    <string name="conf_delete_title">Eliminare il file?</string>
+    <string name="conf_delete_message">Il file rclone.conf contiene le credenziali quasi in chiaro. Ora che sono nell\'app conviene eliminarlo dal telefono.</string>
+    <string name="conf_delete">Elimina</string>
+    <string name="conf_keep">Lascialo</string>
+    <string name="conf_deleted">File eliminato.</string>
+    <string name="conf_not_deleted">Non posso eliminarlo da qui: cancellalo con il gestore dei file.</string>
+
+    <!-- Errori delle sorgenti -->
+    <string name="err_generic">Errore.</string>
+    <string name="err_unreachable">Server irraggiungibile: %1$s. Controlla l\'indirizzo e la connessione.</string>
+    <string name="err_timeout">Il server %1$s non risponde (tempo scaduto).</string>
+    <string name="err_tls">Connessione sicura con %1$s non riuscita.</string>
+    <string name="err_network">Errore di rete (%1$s).</string>
+    <string name="err_unreadable_response">Risposta del server non leggibile.</string>
+    <string name="err_response_too_large">Risposta del server troppo grande.</string>
+    <string name="err_listing_too_long">Elenco della cartella troppo lungo o in ciclo.</string>
+    <string name="err_s3_unknown_access_key">Access key non riconosciuta dal server (%1$s).</string>
+    <string name="err_s3_wrong_secret">Secret key sbagliata: la firma non è valida (%1$s).</string>
+    <string name="err_s3_access_denied">Accesso negato: le chiavi non possono leggere questo bucket (%1$s).</string>
+    <string name="err_s3_no_such_bucket">Il bucket «%1$s» non esiste (%2$s).</string>
+    <string name="err_s3_check_region">Richiesta rifiutata: controlla la regione (%1$s).</string>
+    <string name="err_s3_other_endpoint">Il bucket va raggiunto con un altro endpoint o stile di indirizzo (%1$s).</string>
+    <string name="err_s3_forbidden">Chiavi non valide o senza permesso di lettura (%1$s).</string>
+    <string name="err_not_found">Non trovato (%1$s).</string>
+    <string name="err_server">Errore del server (%1$s).</string>
+    <string name="err_dav_auth">Nome utente o password non validi (HTTP 401).</string>
+    <string name="err_dav_forbidden">Accesso negato a questa cartella (HTTP 403).</string>
+    <string name="err_dav_not_found">Cartella non trovata: controlla l\'indirizzo e la cartella iniziale (HTTP 404).</string>
+    <string name="err_dav_not_webdav">L\'indirizzo non risponde come un server WebDAV (HTTP %1$s): controlla l\'URL.</string>
+    <string name="err_dav_redirect">Il server rimanda a un altro indirizzo (HTTP %1$s): controlla l\'URL.</string>
+    <string name="err_dav_not_multistatus">Risposta del server non leggibile: l\'indirizzo è davvero WebDAV?</string>
+    <string name="err_dav_https_only">Serve un indirizzo https://: Xena non manda la password in chiaro.</string>
+    <string name="err_dav_bad_url">Indirizzo del server non valido.</string>
+</resources>

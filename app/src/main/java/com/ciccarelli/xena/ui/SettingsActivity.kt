@@ -131,40 +131,40 @@ class SettingsActivity : ComponentActivity() {
     /** Messaggio sul primo campo obbligatorio vuoto, oppure null. */
     private fun missing(c: SourceConfig): String? = when (c) {
         is S3Config -> when {
-            c.host.isEmpty() -> "Manca l'endpoint."
-            c.region.isEmpty() -> "Manca la regione."
-            c.bucket.isEmpty() -> "Manca il bucket: sceglilo con «Elenco» o scrivilo a mano."
-            c.accessKey.isEmpty() -> "Manca l'access key."
-            c.secretKey.isEmpty() -> "Manca la secret key."
+            c.host.isEmpty() -> getString(R.string.missing_endpoint)
+            c.region.isEmpty() -> getString(R.string.missing_region)
+            c.bucket.isEmpty() -> getString(R.string.missing_bucket)
+            c.accessKey.isEmpty() -> getString(R.string.missing_access_key)
+            c.secretKey.isEmpty() -> getString(R.string.missing_secret_key)
             else -> null
         }
         is WebDavConfig -> when {
-            c.url.isEmpty() -> "Manca l'indirizzo WebDAV."
-            !c.isHttps -> "Serve un indirizzo https://: Xena non manda la password in chiaro."
-            c.host.isEmpty() -> "Indirizzo WebDAV non valido."
+            c.url.isEmpty() -> getString(R.string.missing_dav_url)
+            !c.isHttps -> getString(R.string.err_dav_https_only)
+            c.host.isEmpty() -> getString(R.string.invalid_dav_url)
             else -> null
         }
-        else -> "Sorgente sconosciuta."
+        else -> getString(R.string.err_generic)
     }
 
     private fun test() {
         val c = current()
         missing(c)?.let { result.text = it; return }
-        result.text = "Prova in corso…"
+        result.text = getString(R.string.testing)
         io.execute {
             val msg = try {
                 if (c is S3Config) {
                     val page = S3Client(c).listPage(c.root, maxKeys = 20)
                     val n = page.folders.size + page.files.count { !Library.isHidden(it.key.removePrefix(c.root)) }
-                    "Connessione riuscita: la cartella iniziale contiene " +
-                        (if (page.nextToken != null) "più di $n elementi." else "$n elementi.")
+                    if (page.nextToken != null) getString(R.string.test_ok_more, n)
+                    else resources.getQuantityString(R.plurals.test_ok, n, n)
                 } else {
                     val l = c.client().list(c.root)
                     val n = l.folders.size + l.files.count { !Library.isHidden(it.key.removePrefix(c.root)) }
-                    "Connessione riuscita: la cartella iniziale contiene $n elementi."
+                    resources.getQuantityString(R.plurals.test_ok, n, n)
                 }
             } catch (e: IOException) {
-                e.message ?: "Errore."
+                describe(e)
             }
             runOnUiThread { result.text = msg }
         }
@@ -174,37 +174,37 @@ class SettingsActivity : ComponentActivity() {
     private fun fetchBuckets() {
         val c = currentS3()
         val miss = when {
-            c.host.isEmpty() -> "Manca l'endpoint."
-            c.region.isEmpty() -> "Manca la regione."
-            c.accessKey.isEmpty() || c.secretKey.isEmpty() -> "Servono access key e secret key per elencare i bucket."
+            c.host.isEmpty() -> getString(R.string.missing_endpoint)
+            c.region.isEmpty() -> getString(R.string.missing_region)
+            c.accessKey.isEmpty() || c.secretKey.isEmpty() -> getString(R.string.missing_keys_for_buckets)
             else -> null
         }
         if (miss != null) { result.text = miss; return }
-        result.text = "Cerco i bucket…"
+        result.text = getString(R.string.fetching_buckets)
         io.execute {
-            val names = try {
+            // Result<lista> oppure il testo dell'errore già pronto
+            val names: Result<List<String>> = try {
                 Result.success(S3Client(c).listBuckets())
-            } catch (e: S3Exception) {
-                Result.failure(
-                    if (e.httpCode == 403 && e.s3Code != "InvalidAccessKeyId" && e.s3Code != "SignatureDoesNotMatch") {
-                        S3Exception("Queste chiavi non hanno il permesso di elencare i bucket: scrivi il nome a mano.")
-                    } else e,
-                )
             } catch (e: IOException) {
                 Result.failure(e)
             }
+            val error = names.exceptionOrNull()?.let { e ->
+                if (e is S3Exception && e.httpCode == 403 && e.s3Code != "InvalidAccessKeyId" && e.s3Code != "SignatureDoesNotMatch") {
+                    getString(R.string.no_bucket_permission)
+                } else describe(e)
+            }
             runOnUiThread {
-                names.onFailure { result.text = it.message }
+                if (error != null) result.text = error
                 names.onSuccess { list ->
                     when {
-                        list.isEmpty() -> result.text = "Nessun bucket visibile con queste chiavi."
+                        list.isEmpty() -> result.text = getString(R.string.no_buckets)
                         list.size == 1 && bucket.text.isBlank() -> {
                             bucket.setText(list[0])
-                            result.text = "Bucket trovato: «${list[0]}». Controlla i dati e salva."
+                            result.text = getString(R.string.bucket_found, list[0])
                         }
                         else -> {
                             bucket.setAdapter(ArrayAdapter(this, android.R.layout.simple_dropdown_item_1line, list))
-                            result.text = "${list.size} bucket trovati: sceglilo dal menu."
+                            result.text = resources.getQuantityString(R.plurals.buckets_found, list.size, list.size)
                             showBuckets()
                         }
                     }
@@ -223,29 +223,29 @@ class SettingsActivity : ComponentActivity() {
         val c = current()
         missing(c)?.let { result.text = it; return }
         ConfigStore(this).save(c)
-        Toast.makeText(this, "Impostazioni salvate.", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, R.string.saved, Toast.LENGTH_SHORT).show()
         finish()
     }
 
     private fun importConf(uri: Uri) {
         val remotes = try {
             val text = contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
-                ?: throw IOException("File non leggibile.")
+                ?: throw IOException("No input stream")
             RcloneConf.usableRemotes(text)
         } catch (e: RcloneConf.Encrypted) {
-            result.text = e.message
+            result.text = getString(R.string.conf_encrypted)
             return
         } catch (e: Exception) {
-            result.text = "Impossibile leggere il file (${e.javaClass.simpleName})."
+            result.text = getString(R.string.file_unreadable, e.javaClass.simpleName)
             return
         }
         when (remotes.size) {
-            0 -> result.text = "Nel file non c'è nessuna configurazione di tipo s3 o webdav."
+            0 -> result.text = getString(R.string.conf_none)
             1 -> applyRemote(remotes[0], uri)
             else -> AlertDialog.Builder(this)
-                .setTitle("Quale configurazione?")
+                .setTitle(R.string.conf_which)
                 .setItems(remotes.map { "${it.name} (${it.type})" }.toTypedArray()) { _, which -> applyRemote(remotes[which], uri) }
-                .setNegativeButton("Annulla", null)
+                .setNegativeButton(R.string.cancel, null)
                 .show()
         }
     }
@@ -253,35 +253,34 @@ class SettingsActivity : ComponentActivity() {
     private fun applyRemote(r: RcloneRemote, uri: Uri) {
         if (r.isWebDav) {
             if (r.hasBearerToken) {
-                result.text = "La configurazione «${r.name}» usa un token: Xena accetta solo nome utente e password."
+                result.text = getString(R.string.conf_token, r.name)
                 return
             }
             val password = try {
                 r.password
             } catch (e: RcloneConf.BadPassword) {
-                result.text = e.message
+                result.text = getString(R.string.conf_bad_password)
                 return
             }
             sourceType.check(R.id.type_webdav)
             davUrl.setText(r.url)
             davUser.setText(r.user)
             davPassword.setText(password)
-            result.text = "Importata la configurazione «${r.name}». Controlla i dati e salva."
+            result.text = getString(R.string.conf_imported, r.name)
         } else {
             sourceType.check(R.id.type_s3)
             if (r.endpoint.isNotEmpty()) endpoint.setText(r.endpoint)
             if (r.region.isNotEmpty()) region.setText(r.region)
             accessKey.setText(r.accessKey)
             secretKey.setText(r.secretKey)
-            result.text = "Importata la configurazione «${r.name}». " +
-                (if (bucket.text.isBlank()) "Cerco i bucket…" else "Controlla i dati e salva.")
+            result.text = getString(if (bucket.text.isBlank()) R.string.conf_imported_fetching else R.string.conf_imported, r.name)
             if (bucket.text.isBlank()) fetchBuckets()
         }
         AlertDialog.Builder(this)
-            .setTitle("Eliminare il file?")
-            .setMessage("Il file rclone.conf contiene le credenziali quasi in chiaro. Ora che sono nell'app conviene eliminarlo dal telefono.")
-            .setPositiveButton("Elimina") { _, _ -> deleteConf(uri) }
-            .setNegativeButton("Lascialo", null)
+            .setTitle(R.string.conf_delete_title)
+            .setMessage(R.string.conf_delete_message)
+            .setPositiveButton(R.string.conf_delete) { _, _ -> deleteConf(uri) }
+            .setNegativeButton(R.string.conf_keep, null)
             .show()
     }
 
@@ -293,7 +292,7 @@ class SettingsActivity : ComponentActivity() {
         }
         Toast.makeText(
             this,
-            if (ok) "File eliminato." else "Non posso eliminarlo da qui: cancellalo con il gestore dei file.",
+            if (ok) R.string.conf_deleted else R.string.conf_not_deleted,
             Toast.LENGTH_LONG,
         ).show()
     }
