@@ -111,7 +111,7 @@
         android:orientation="vertical"
         android:paddingHorizontal="12dp"
         android:paddingTop="4dp"
-        android:paddingBottom="10dp"
+        android:paddingBottom="4dp"
         android:visibility="gone">
 
         <LinearLayout
@@ -164,15 +164,20 @@
                 android:textSize="18sp" />
         </LinearLayout>
 
-        <ProgressBar
+        <!-- Barra trascinabile: alta 28 dp per il tocco, linea di 3 dp disegnata al centro. -->
+        <SeekBar
             android:id="@+id/progress"
-            style="?android:attr/progressBarStyleHorizontal"
             android:layout_width="match_parent"
-            android:layout_height="3dp"
-            android:indeterminate="false"
+            android:layout_height="28dp"
+            android:layout_marginHorizontal="-6dp"
+            android:contentDescription="@string/seek"
             android:max="1000"
             android:maxHeight="3dp"
             android:minHeight="3dp"
-            android:progressDrawable="@drawable/progress_track" />
+            android:paddingHorizontal="6dp"
+            android:progressDrawable="@drawable/progress_track"
+            android:splitTrack="false"
+            android:thumb="@drawable/seek_thumb"
+            android:thumbOffset="0dp" />
     </LinearLayout>
 </LinearLayout>

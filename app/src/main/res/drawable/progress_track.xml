@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Barra di avanzamento sottile del lettore: fondo e parte suonata, alti quanto la vista (3 dp).
-     Lo stile standard di Android disegna la linea al centro di un'area di 16 dp: schiacciato a 3 dp
-     mostrava solo il margine vuoto e la barra sembrava ferma. -->
+<!-- Linea della barra di avanzamento del lettore: fondo e parte suonata, alta 3 dp
+     (minHeight e maxHeight della SeekBar), disegnata al centro dell'area di tocco. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:id="@android:id/background">
         <shape>

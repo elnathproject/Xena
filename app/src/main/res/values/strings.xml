@@ -8,6 +8,7 @@
     <string name="previous">Brano precedente</string>
     <string name="next">Brano successivo</string>
     <string name="play_pause">Play o pausa</string>
+    <string name="seek">Posizione nel brano</string>
     <string name="endpoint">Endpoint</string>
     <string name="region">Regione</string>
     <string name="bucket">Bucket</string>

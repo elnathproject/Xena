@@ -20,7 +20,7 @@ import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.PopupMenu
-import android.widget.ProgressBar
+import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -58,7 +58,10 @@ class MainActivity : ComponentActivity() {
     private lateinit var playerBar: View
     private lateinit var nowPlaying: TextView
     private lateinit var playPause: Button
-    private lateinit var progress: ProgressBar
+    private lateinit var progress: SeekBar
+
+    /** Vero mentre il dito trascina la barra: l'aggiornamento automatico non la sposta. */
+    private var seeking = false
 
     private val io = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
@@ -116,6 +119,18 @@ class MainActivity : ComponentActivity() {
             val root = config?.root ?: ""
             if (folder.startsWith(root) && folder != prefix) open(folder)
         }
+        progress.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(bar: SeekBar, value: Int, fromUser: Boolean) {}
+            override fun onStartTrackingTouch(bar: SeekBar) {
+                seeking = true
+            }
+            override fun onStopTrackingTouch(bar: SeekBar) {
+                seeking = false
+                val c = controller ?: return
+                val d = c.duration
+                if (d != C.TIME_UNSET && d > 0) c.seekTo(d * bar.progress / 1000)
+            }
+        })
         playFolder.setOnClickListener { playFrom(0) }
         findViewById<Button>(R.id.previous).setOnClickListener { controller?.seekToPreviousMediaItem() }
         findViewById<Button>(R.id.next).setOnClickListener { controller?.seekToNextMediaItem() }
@@ -335,7 +350,11 @@ class MainActivity : ComponentActivity() {
     private fun updateProgress() {
         val c = controller ?: return
         val d = c.duration
-        progress.progress = if (d == C.TIME_UNSET || d <= 0) 0 else (c.currentPosition * 1000 / d).toInt()
+        val known = d != C.TIME_UNSET && d > 0
+        // si trascina solo quando la durata è nota e il brano permette di spostarsi
+        progress.isEnabled = known && c.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)
+        if (seeking) return
+        progress.progress = if (known) (c.currentPosition * 1000 / d).toInt().coerceIn(0, 1000) else 0
     }
 
     private fun playbackError(e: PlaybackException) = when (e.errorCode) {
