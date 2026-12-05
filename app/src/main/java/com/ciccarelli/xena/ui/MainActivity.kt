@@ -1,6 +1,6 @@
 /*
  * Xena: lettore musicale Android per S3 e WebDAV.
- * Copyright (C) 2026 Alessandro Ciccarelli. GPL-3.0-or-later: vedi il file LICENSE.
+ * Copyright (C) 2026 Elnath Project. GPL-3.0-or-later: vedi il file LICENSE.
  */
 package com.ciccarelli.xena.ui
 
