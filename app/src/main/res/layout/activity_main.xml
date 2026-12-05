@@ -169,8 +169,10 @@
             style="?android:attr/progressBarStyleHorizontal"
             android:layout_width="match_parent"
             android:layout_height="3dp"
+            android:indeterminate="false"
             android:max="1000"
-            android:progressBackgroundTint="@color/xena_track"
-            android:progressTint="@color/xena_accent" />
+            android:maxHeight="3dp"
+            android:minHeight="3dp"
+            android:progressDrawable="@drawable/progress_track" />
     </LinearLayout>
 </LinearLayout>

@@ -9,3 +9,6 @@ local.properties
 *.jks
 *.keystore
 rclone.conf
+
+# documento di lavoro locale (istruzioni per Claude Code): non va nel repository pubblico
+CLAUDE.md

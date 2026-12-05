@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Barra di avanzamento sottile del lettore: fondo e parte suonata, alti quanto la vista (3 dp).
+     Lo stile standard di Android disegna la linea al centro di un'area di 16 dp: schiacciato a 3 dp
+     mostrava solo il margine vuoto e la barra sembrava ferma. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@android:id/background">
+        <shape>
+            <solid android:color="@color/xena_track" />
+            <corners android:radius="2dp" />
+        </shape>
+    </item>
+    <item android:id="@android:id/progress">
+        <clip>
+            <shape>
+                <solid android:color="@color/xena_accent" />
+                <corners android:radius="2dp" />
+            </shape>
+        </clip>
+    </item>
+</layer-list>
