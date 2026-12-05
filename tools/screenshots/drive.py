@@ -6,8 +6,7 @@
     python3 drive.py <debug APK> <output folder>
 
 Clean status bar (demo mode), settings filled in with example values, then the real
-test server, the library, an album playing and the media controls in the notification shade
-and on the lock screen.
+test server, the library, an album playing and the media controls in the notification shade.
 """
 import os
 import subprocess
@@ -126,7 +125,7 @@ def main():
     type_into("dav_user", "demo")
     type_into("dav_password", "example")
     hide_keyboard()
-    shot(out, "4-settings.png")
+    shot(out, "3-settings.png")
 
     # the real test server, without authentication
     type_into("dav_url", SERVER, clear=True)
@@ -144,15 +143,8 @@ def main():
     # media controls in the notification shade, above the emulator's own notifications
     sh("cmd statusbar expand-notifications")
     time.sleep(2)
-    shot(out, "3-notification.png", height=1000)
+    shot(out, "4-notification.png", height=1000)
     sh("cmd statusbar collapse")
-
-    # lock screen: screen off and on again
-    sh("input keyevent 26")
-    time.sleep(2)
-    sh("input keyevent 224")
-    time.sleep(3)
-    shot(out, "5-lock-screen.png")
 
 
 if __name__ == "__main__":

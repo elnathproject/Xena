@@ -8,6 +8,19 @@ License: GPL-3.0-or-later (see `LICENSE`). The interface is in English, with an 
 
 There was no free and open-source Android music player that talks to S3 directly. The alternatives tried before writing Xena all fell short: rclone-based apps play one track at a time and stop at the end of each track; serving the bucket over WebDAV to another player works but needs two apps and a server to start every time; popular players such as VLC or Musicolet do not read S3 or WebDAV at all. Xena reads both, so the same app works with an S3 bucket and with any WebDAV share.
 
+## Screenshots
+
+<p>
+  <img src="docs/screenshots/1-library.png" width="200" alt="Library: the album folders at the top of a WebDAV source">
+  <img src="docs/screenshots/2-playing.png" width="200" alt="An album open, with a track playing and its cover art in the player bar">
+  <img src="docs/screenshots/3-settings.png" width="200" alt="Settings of a WebDAV source">
+</p>
+<p>
+  <img src="docs/screenshots/4-notification.png" width="410" alt="Media controls in the notification shade">
+</p>
+
+The albums are invented: tones with generated cover art, served by a local WebDAV test server. The images are made by the manual workflow `screenshots.yml` on an Android emulator (`tools/screenshots/`).
+
 ## Features (version 0.4.1)
 
 - **Two kinds of source,** chosen at the top of the settings; both stay saved and switching back and forth needs no retyping:
