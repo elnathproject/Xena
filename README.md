@@ -2,6 +2,8 @@
 
 An Android music player that streams a personal music collection straight from an S3-compatible bucket or a WebDAV server (Nextcloud, ownCloud, a NAS, `rclone serve webdav`…), with no server of its own in between. Browse the folders and play a whole folder from start to finish, also with the screen off.
 
+**Headphone correction built in.** Pick your headphones or earphones from about 9000 models and Xena equalizes everything it plays according to the measured response of that model, towards AutoEq's reference target curve. Keep your own headphones as favorites and switch between them with one tap, even offline. The profiles come from [AutoEq](https://github.com/jaakkopasanen/AutoEq) ([autoeq.app](https://autoeq.app/)) by Jaakko Pasanen: an open project that has collected and processed measurements from many independent reviewers (oratory1990, crinacle, Rtings, Innerfidelity and others) and turned them into ready-to-use corrections for thousands of headphones. Xena only reads its published results; all the measuring and fitting work is AutoEq's and its contributors'. See [Headphone correction](#headphone-correction) below.
+
 License: GPL-3.0-or-later (see `LICENSE`). The interface is in English, with an Italian translation used when the phone is set to Italian (`app/src/main/res/values-it/`).
 
 ## Why
@@ -31,7 +33,22 @@ The albums are invented: tones with generated cover art, served by a local WebDA
 - **Play this folder:** all the tracks of the folder in order; tapping a track starts from it and carries on with the following ones.
 - **Player bar** at the bottom of the screen with the cover art embedded in the track (when there is one), previous, play/pause, next and a progress bar that can be dragged to move within the track.
 - **Background playback** with controls in the notification and on the lock screen; playback pauses when headphones are unplugged. Removing Xena from the recent apps stops playback and closes it; when paused, swiping away the notification (or the media control in the quick settings) closes it too.
-- **Headphone correction (AutoEq):** ⋮ menu → Headphone correction. Search the model (or the source of the measurement) among the profiles of [AutoEq](https://github.com/jaakkopasanen/AutoEq), about 9000 headphones and earphones, and tap it: its parametric equalizer (preamp and up to ten filters) is applied to everything Xena plays. «Turn off» goes back to the plain sound. The correction in use stays on at every start of the app. A long press adds a model to the favorites (★, at the top of the list) or removes it: favorites are saved whole, so switching between, say, two headphones needs neither a search nor the network. At every start Xena checks whether AutoEq has new profiles. AutoEq covers headphones only, not loudspeakers.
+- **Headphone correction** from AutoEq: see [Headphone correction](#headphone-correction).
+
+## Headphone correction
+
+Every pair of headphones colours the sound in its own way: more bass, a peak in the treble, a dip in the presence range. [AutoEq](https://github.com/jaakkopasanen/AutoEq) compares the frequency response measured for each model with a target curve and computes the equalizer that brings it closer to that target. Xena applies that equalizer while it plays.
+
+- **Choosing:** ⋮ menu → **Headphone correction**. Type part of the model name (or of the source, such as `oratory1990`) and tap the result. Next to each model is who measured it and on which rig: the same headphones often appear several times, measured by different reviewers.
+- **Favorites:** a long press adds a model to the favorites (★, at the top of the list) or removes it. With two or three headphones of your own, switching between them takes one tap.
+- **Always on:** the correction in use stays on at every start of the app, until you pick another one or press **Turn off**.
+- **Offline:** the chosen profile and the favorites are saved on the phone, whole, so they work without the network.
+- **Up to date:** at every start Xena checks whether AutoEq has published new profiles (one request; nothing is downloaded when the list has not changed) and says how many are new.
+- **What it does to the sound:** a preamp (negative, to leave headroom) and up to ten peaking and shelf filters, exactly as AutoEq publishes them in its `ParametricEQ.txt` files.
+
+AutoEq covers headphones and earphones only, not loudspeakers.
+
+**Credits.** All the profiles are the work of [AutoEq](https://github.com/jaakkopasanen/AutoEq) by Jaakko Pasanen and its contributors (MIT license), built on measurements published by independent reviewers. If the correction is useful to you, the AutoEq project deserves the credit and a star; [autoeq.app](https://autoeq.app/) offers the same profiles for many other equalizers and devices.
 
 ## How it works
 
