@@ -38,6 +38,7 @@ import androidx.media3.session.SessionToken
 import com.ciccarelli.xena.R
 import com.ciccarelli.xena.data.ConfigStore
 import com.ciccarelli.xena.data.Library
+import com.ciccarelli.xena.eq.EqStore
 import com.ciccarelli.xena.playback.PlaybackService
 import com.ciccarelli.xena.source.SourceConfig
 import com.google.common.util.concurrent.ListenableFuture
@@ -95,6 +96,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        if (savedInstanceState == null) syncAutoEq()
         crumbs = findViewById(R.id.crumbs)
         crumbsScroll = findViewById(R.id.crumbs_scroll)
         titleView = findViewById(R.id.title)
@@ -201,12 +203,31 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
+    /**
+     * At every start: checks whether AutoEq has new headphone profiles (one conditional request,
+     * nothing downloaded when the list is unchanged). Silent without network.
+     */
+    private fun syncAutoEq() {
+        val app = applicationContext
+        Thread {
+            val added = try {
+                EqStore(app).sync()
+            } catch (e: IOException) {
+                0
+            }
+            if (added > 0) main.post {
+                Toast.makeText(app, resources.getQuantityString(R.plurals.eq_new_profiles, added, added), Toast.LENGTH_SHORT).show()
+            }
+        }.start()
+    }
+
     private fun showMenu(anchor: View) {
         PopupMenu(this, anchor).apply {
             menuInflater.inflate(R.menu.main, menu)
             setOnMenuItemClickListener {
                 when (it.itemId) {
                     R.id.action_refresh -> load()
+                    R.id.action_eq -> EqDialog(this@MainActivity).show()
                     R.id.action_settings -> startActivity(Intent(this@MainActivity, SettingsActivity::class.java))
                 }
                 true

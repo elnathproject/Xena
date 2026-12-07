@@ -5,6 +5,8 @@
 package com.ciccarelli.xena.playback
 
 import android.app.PendingIntent
+import android.content.Context
+import android.content.SharedPreferences
 import android.content.Intent
 import android.net.Uri
 import androidx.annotation.OptIn
@@ -15,11 +17,16 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.ciccarelli.xena.data.ConfigStore
+import com.ciccarelli.xena.eq.EqProcessor
+import com.ciccarelli.xena.eq.EqStore
 import com.ciccarelli.xena.ui.MainActivity
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
@@ -37,6 +44,14 @@ import java.io.IOException
 @OptIn(UnstableApi::class)
 class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
+    private val eq = EqProcessor()
+    private lateinit var eqStore: EqStore
+
+    // Kept in a field: SharedPreferences holds its listeners only weakly.
+    // Only the profile in use matters here: favorites and the index cache do not touch the sound.
+    private val eqListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == null || key == EqStore.KEY_TEXT) eq.setEq(eqStore.current())
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -54,7 +69,22 @@ class PlaybackService : MediaSessionService() {
                 spec
             }
         }
-        val player = ExoPlayer.Builder(this)
+        eqStore = EqStore(this)
+        eq.setEq(eqStore.current())
+        eqStore.prefs.registerOnSharedPreferenceChangeListener(eqListener)
+        // Headphone correction (AutoEq) as an audio processor of the default sink.
+        val renderers = object : DefaultRenderersFactory(this) {
+            override fun buildAudioSink(
+                context: Context,
+                enableFloatOutput: Boolean,
+                enableAudioTrackPlaybackParams: Boolean,
+            ): AudioSink = DefaultAudioSink.Builder(context)
+                .setEnableFloatOutput(enableFloatOutput)
+                .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+                .setAudioProcessors(arrayOf(eq))
+                .build()
+        }
+        val player = ExoPlayer.Builder(this, renderers)
             .setMediaSourceFactory(DefaultMediaSourceFactory(resolving))
             .setAudioAttributes(
                 AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),
@@ -109,6 +139,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        eqStore.prefs.unregisterOnSharedPreferenceChangeListener(eqListener)
         session?.run {
             player.release()
             release()

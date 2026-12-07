@@ -21,7 +21,7 @@ There was no free and open-source Android music player that talks to S3 directly
 
 The albums are invented: tones with generated cover art, served by a local WebDAV test server. The images are made by the manual workflow `screenshots.yml` on an Android emulator (`tools/screenshots/`).
 
-## Features (version 0.4.1)
+## Features (version 0.5.0)
 
 - **Two kinds of source,** chosen at the top of the settings; both stay saved and switching back and forth needs no retyping:
   - **S3:** endpoint, region, bucket, starting folder, access key and secret key. The bucket can be picked from a drop-down list fetched from the server (`ListBuckets`, run automatically after an import) or typed in by hand when the keys are not allowed to list buckets.
@@ -31,6 +31,7 @@ The albums are invented: tones with generated cover art, served by a local WebDA
 - **Play this folder:** all the tracks of the folder in order; tapping a track starts from it and carries on with the following ones.
 - **Player bar** at the bottom of the screen with the cover art embedded in the track (when there is one), previous, play/pause, next and a progress bar that can be dragged to move within the track.
 - **Background playback** with controls in the notification and on the lock screen; playback pauses when headphones are unplugged. Removing Xena from the recent apps stops playback and closes it; when paused, swiping away the notification (or the media control in the quick settings) closes it too.
+- **Headphone correction (AutoEq):** ⋮ menu → Headphone correction. Search the model (or the source of the measurement) among the profiles of [AutoEq](https://github.com/jaakkopasanen/AutoEq), about 9000 headphones and earphones, and tap it: its parametric equalizer (preamp and up to ten filters) is applied to everything Xena plays. «Turn off» goes back to the plain sound. The correction in use stays on at every start of the app. A long press adds a model to the favorites (★, at the top of the list) or removes it: favorites are saved whole, so switching between, say, two headphones needs neither a search nor the network. At every start Xena checks whether AutoEq has new profiles. AutoEq covers headphones only, not loudspeakers.
 
 ## How it works
 
@@ -42,8 +43,9 @@ The albums are invented: tones with generated cover art, served by a local WebDA
 - **SigV4 signing:** a small implementation of its own (`s3/SigV4.kt`) instead of the full AWS SDK, checked in the unit tests against the official AWS test vectors.
 - **Addressing:** path style (`https://endpoint/bucket/key`) by default, virtual-host style as an option. Keys are encoded segment by segment in UTF-8, so names with spaces, accents and apostrophes work.
 - **Credentials:** the S3 keys and the WebDAV password are encrypted with AES-GCM and a key kept in the Android Keystore (`data/ConfigStore.kt`). They never appear in logs, error messages or `toString()`. Android backup is disabled.
-- **Network and privacy:** the app only contacts the configured server, over HTTPS. No analytics, ads or third-party services.
-- **Dependencies:** AndroidX Media3 (ExoPlayer, MediaSession), AndroidX Core and Activity, OkHttp, all Apache-2.0.
+- **Headphone correction:** the list of models is AutoEq's `results/INDEX.md`, saved on the phone and checked at every start with a conditional request (`If-None-Match`): when it has not changed GitHub answers 304 and nothing is downloaded. The chosen profile (`… ParametricEQ.txt`) is saved whole, so the correction works offline. The filters are the biquads of the «Audio EQ Cookbook» (peaking and shelves with Q, as in AutoEq), applied per channel by a Media3 audio processor (`eq/EqProcessor.kt`) on the 16-bit PCM between the decoder and the output, recomputed for the sample rate of each track; the unit tests check their response.
+- **Network and privacy:** the app contacts the configured server and, for the headphone correction, `raw.githubusercontent.com` (the AutoEq list at every start, a profile when one is chosen), always over HTTPS. No analytics, ads or other third-party services.
+- **Dependencies:** AndroidX Media3 (ExoPlayer, MediaSession), AndroidX Core and Activity, OkHttp, all Apache-2.0. Headphone profiles from AutoEq by Jaakko Pasanen (MIT), downloaded at run time and not included in the app; the measurements come from the sources named next to each model.
 
 Requires Android 8.0 (API 26) or later.
 

@@ -123,4 +123,28 @@
     <string name="err_dav_not_multistatus">Risposta del server non leggibile: l\'indirizzo è davvero WebDAV?</string>
     <string name="err_dav_https_only">Serve un indirizzo https://: Xena non manda la password in chiaro.</string>
     <string name="err_dav_bad_url">Indirizzo del server non valido.</string>
+
+    <!-- Correzione delle cuffie (AutoEq) -->
+    <string name="eq_title">Correzione cuffie</string>
+    <string name="eq_current">In uso: %1$s</string>
+    <string name="eq_none">Nessuna correzione in uso.</string>
+    <string name="eq_search">Cerca modello o fonte</string>
+    <string name="eq_loading">Caricamento dell\'elenco di AutoEq…</string>
+    <plurals name="eq_matches">
+        <item quantity="one">%d modello</item>
+        <item quantity="other">%d modelli</item>
+    </plurals>
+    <string name="eq_downloading">Download di %1$s…</string>
+    <string name="eq_set">Correzione in uso: %1$s</string>
+    <string name="eq_off">Disattiva</string>
+    <string name="eq_turned_off">Correzione delle cuffie disattivata.</string>
+    <string name="eq_error">AutoEq non raggiungibile (%1$s).</string>
+    <string name="eq_credit">Profili di AutoEq di Jaakko Pasanen (licenza MIT). Accanto a ogni modello: chi l\'ha misurato e con quale strumento.</string>
+    <plurals name="eq_new_profiles">
+        <item quantity="one">AutoEq: %d nuovo profilo di cuffie.</item>
+        <item quantity="other">AutoEq: %d nuovi profili di cuffie.</item>
+    </plurals>
+    <string name="eq_long_press">tocco lungo: preferiti ★</string>
+    <string name="eq_fav_added">Aggiunto ai preferiti: %1$s</string>
+    <string name="eq_fav_removed">Tolto dai preferiti: %1$s</string>
 </resources>

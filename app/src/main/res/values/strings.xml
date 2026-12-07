@@ -127,4 +127,28 @@
     <string name="err_dav_not_multistatus">Unreadable server response: is the address really WebDAV?</string>
     <string name="err_dav_https_only">An https:// address is needed: Xena does not send the password in clear text.</string>
     <string name="err_dav_bad_url">Invalid server address.</string>
+
+    <!-- Headphone correction (AutoEq) -->
+    <string name="eq_title">Headphone correction</string>
+    <string name="eq_current">In use: %1$s</string>
+    <string name="eq_none">No correction in use.</string>
+    <string name="eq_search">Search model or source</string>
+    <string name="eq_loading">Loading the AutoEq list…</string>
+    <plurals name="eq_matches">
+        <item quantity="one">%d model</item>
+        <item quantity="other">%d models</item>
+    </plurals>
+    <string name="eq_downloading">Downloading %1$s…</string>
+    <string name="eq_set">Correction in use: %1$s</string>
+    <string name="eq_off">Turn off</string>
+    <string name="eq_turned_off">Headphone correction turned off.</string>
+    <string name="eq_error">AutoEq could not be reached (%1$s).</string>
+    <string name="eq_credit">Profiles from AutoEq by Jaakko Pasanen (MIT license). Next to each model: who measured it, and on which rig.</string>
+    <plurals name="eq_new_profiles">
+        <item quantity="one">AutoEq: %d new headphone profile.</item>
+        <item quantity="other">AutoEq: %d new headphone profiles.</item>
+    </plurals>
+    <string name="eq_long_press">long press: favorites ★</string>
+    <string name="eq_fav_added">Added to favorites: %1$s</string>
+    <string name="eq_fav_removed">Removed from favorites: %1$s</string>
 </resources>
