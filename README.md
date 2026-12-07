@@ -30,7 +30,7 @@ The albums are invented: tones with generated cover art, served by a local WebDA
 - **Folder browsing:** tap a folder to open it; go up with the «Parent folder» row at the top of the list, the back button or the breadcrumb chips. The app reopens the last folder you visited. Tapping the title in the player opens the folder of the track that is playing. Names are sorted naturally (`2 - …` before `10 - …`), ignoring case and accents. Only mp3, flac, m4a, ogg, opus and wav files are listed; hidden files and macOS `._*` files are skipped.
 - **Play this folder:** all the tracks of the folder in order; tapping a track starts from it and carries on with the following ones.
 - **Player bar** at the bottom of the screen with the cover art embedded in the track (when there is one), previous, play/pause, next and a progress bar that can be dragged to move within the track.
-- **Background playback** with controls in the notification and on the lock screen; playback pauses when headphones are unplugged.
+- **Background playback** with controls in the notification and on the lock screen; playback pauses when headphones are unplugged. Removing Xena from the recent apps stops playback and closes it; when paused, swiping away the notification (or the media control in the quick settings) closes it too.
 
 ## How it works
 

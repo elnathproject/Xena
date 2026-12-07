@@ -11,6 +11,7 @@ import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
@@ -62,6 +63,14 @@ class PlaybackService : MediaSessionService() {
             .setHandleAudioBecomingNoisy(true) // pause when the headphones are unplugged
             .setWakeMode(C.WAKE_MODE_NETWORK) // keep playing with the screen off, Wi-Fi included
             .build()
+        player.addListener(object : Player.Listener {
+            override fun onPlaybackStateChanged(state: Int) {
+                // Swiping away the paused notification (or the media control in the quick settings)
+                // sends STOP: then the service closes too, so the session and its controls disappear.
+                // An error also leaves the player idle, but then the service stays for a retry.
+                if (state == Player.STATE_IDLE && player.playerError == null) stopSelf()
+            }
+        })
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
@@ -87,9 +96,16 @@ class PlaybackService : MediaSessionService() {
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = session
 
+    /**
+     * Removing Xena from the recent apps closes it completely, playback included, as Tidal does:
+     * otherwise the notification and the media control would stay with nothing on screen to close.
+     */
     override fun onTaskRemoved(rootIntent: Intent?) {
-        val p = session?.player
-        if (p == null || !p.playWhenReady || p.mediaItemCount == 0) stopSelf()
+        session?.player?.run {
+            stop()
+            clearMediaItems()
+        }
+        stopSelf()
     }
 
     override fun onDestroy() {

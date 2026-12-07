@@ -83,7 +83,7 @@ class MainActivity : ComponentActivity() {
 
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private val controller: MediaController?
-        get() = controllerFuture?.takeIf { it.isDone }?.let { runCatching { it.get() }.getOrNull() }
+        get() = controllerFuture?.takeIf { it.isDone }?.let { runCatching { it.get() }.getOrNull() }?.takeIf { it.isConnected }
 
     private val tick = object : Runnable {
         override fun run() {
@@ -140,7 +140,16 @@ class MainActivity : ComponentActivity() {
         playFolder.setOnClickListener { playFrom(0) }
         findViewById<Button>(R.id.previous).setOnClickListener { controller?.seekToPreviousMediaItem() }
         findViewById<Button>(R.id.next).setOnClickListener { controller?.seekToNextMediaItem() }
-        playPause.setOnClickListener { controller?.let { c -> if (c.isPlaying) c.pause() else c.play() } }
+        playPause.setOnClickListener {
+            controller?.let { c ->
+                if (c.isPlaying) {
+                    c.pause()
+                } else {
+                    if (c.playbackState == Player.STATE_IDLE) c.prepare() // stopped from the notification
+                    c.play()
+                }
+            }
+        }
         findViewById<View>(R.id.menu).setOnClickListener { showMenu(it) }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -320,9 +329,18 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun connectController() {
-        if (controllerFuture != null) return
+        controllerFuture?.let { f ->
+            // still connecting, or connected: nothing to do; disconnected (the service closed): reconnect
+            if (!f.isDone || controller != null) return
+            MediaController.releaseFuture(f)
+            controllerFuture = null
+        }
         val token = SessionToken(this, ComponentName(this, PlaybackService::class.java))
-        val future = MediaController.Builder(this, token).buildAsync()
+        val future = MediaController.Builder(this, token)
+            .setListener(object : MediaController.Listener {
+                override fun onDisconnected(controller: MediaController) = updateBar()
+            })
+            .buildAsync()
         controllerFuture = future
         future.addListener({
             val c = controller ?: return@addListener
