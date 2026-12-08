@@ -8,6 +8,7 @@ import android.Manifest
 import android.app.AlertDialog
 import android.content.ComponentName
 import android.content.Intent
+import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.os.Build
@@ -16,10 +17,15 @@ import android.os.Handler
 import android.os.Looper
 import android.net.Uri
 import android.provider.DocumentsContract
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.View
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import android.view.ViewGroup
 import android.widget.BaseAdapter
 import android.widget.Button
+import android.widget.EditText
 import android.widget.HorizontalScrollView
 import android.widget.ImageButton
 import android.widget.ImageView
@@ -63,7 +69,9 @@ import java.util.concurrent.Executors
  * the server (S3 bucket or WebDAV) or a folder of the phone, where the downloads also go; then
  * tappable breadcrumb chips, large folder name, round play button, numbered tracks, and the player
  * at the bottom with a draggable progress bar, which expands to show time, shuffle and repeat.
- * Press and hold a track or a folder of the server to download it.
+ * Press and hold a track or a folder of the server to download it, or a track to queue it. Next
+ * to Server and Phone, the headphones switch the headphone correction on and off; the magnifier
+ * searches the folder on screen.
  */
 class MainActivity : ComponentActivity() {
     private lateinit var sources: LinearLayout
@@ -86,6 +94,19 @@ class MainActivity : ComponentActivity() {
     private lateinit var shuffle: ImageButton
     private lateinit var repeat: ImageButton
     private var expanded = false
+    private lateinit var eqToggle: ImageButton
+    private lateinit var eqStore: EqStore
+    private lateinit var searchBar: View
+    private lateinit var searchField: EditText
+
+    /** Words typed in the search bar: the list shows only the folders and tracks that match. */
+    private var query = ""
+
+    /** [content] filtered by [query]: what the list shows. */
+    private var shown = Library.Content(emptyList(), emptyList(), 0)
+
+    // Kept in a field: SharedPreferences holds its listeners only weakly.
+    private val eqListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> main.post { updateEqToggle() } }
 
     /** True while a finger drags the bar: the automatic update does not move it. */
     private var seeking = false
@@ -162,6 +183,10 @@ class MainActivity : ComponentActivity() {
         timeDuration = findViewById(R.id.time_duration)
         shuffle = findViewById(R.id.shuffle)
         repeat = findViewById(R.id.repeat)
+        eqToggle = findViewById(R.id.eq_toggle)
+        eqStore = EqStore(this)
+        searchBar = findViewById(R.id.search_bar)
+        searchField = findViewById(R.id.search_field)
         where = uiPrefs.getString("where", null)?.let { w -> Where.values().firstOrNull { it.name == w } } ?: Where.REMOTE
         expanded = uiPrefs.getBoolean("expanded", false)
 
@@ -184,7 +209,7 @@ class MainActivity : ComponentActivity() {
             when (val item = adapter.getItem(position)) {
                 UP -> open(Library.parent(prefix))
                 is Library.Folder -> open(item.prefix)
-                is Library.Track -> playFrom(content.tracks.indexOf(item))
+                is Library.Track -> playFrom(content.tracks.indexOf(item)) // the whole folder, also when searching
             }
         }
         listView.setOnItemLongClickListener { _, view, position, _ -> itemMenu(view, adapter.getItem(position)) }
@@ -250,9 +275,44 @@ class MainActivity : ComponentActivity() {
             }
         }
         findViewById<View>(R.id.menu).setOnClickListener { showMenu(it) }
+        findViewById<View>(R.id.queue).setOnClickListener { controller?.let { QueueDialog(this, it).show() } }
+        // headphones: a tap switches the correction off, or back on with the last profile;
+        // with no profile yet, and with a long press, the list of the models opens
+        eqToggle.setOnClickListener {
+            when {
+                eqStore.label != null -> {
+                    eqStore.turnOff()
+                    Toast.makeText(this, R.string.eq_turned_off, Toast.LENGTH_SHORT).show()
+                }
+                eqStore.turnOn() -> Toast.makeText(this, getString(R.string.eq_set, eqStore.label.orEmpty()), Toast.LENGTH_SHORT).show()
+                else -> EqDialog(this).show()
+            }
+        }
+        eqToggle.setOnLongClickListener {
+            EqDialog(this).show()
+            true
+        }
+        findViewById<View>(R.id.search).setOnClickListener { if (searchBar.visibility == View.VISIBLE) closeSearch() else openSearch() }
+        findViewById<View>(R.id.search_close).setOnClickListener { closeSearch() }
+        searchField.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) {
+                query = s?.toString().orEmpty()
+                applyFilter()
+            }
+        })
+        searchField.setOnEditorActionListener { _, action, _ ->
+            if (action == EditorInfo.IME_ACTION_SEARCH) hideKeyboard()
+            action == EditorInfo.IME_ACTION_SEARCH
+        }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (canGoUp()) open(Library.parent(prefix)) else finish()
+                when {
+                    searchBar.visibility == View.VISIBLE -> closeSearch()
+                    canGoUp() -> open(Library.parent(prefix))
+                    else -> finish()
+                }
             }
         })
         // first start with nothing set up: ask where the music is
@@ -262,6 +322,8 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         Downloads.listeners += downloadsChanged
+        eqStore.prefs.registerOnSharedPreferenceChangeListener(eqListener)
+        updateEqToggle()
         val cfg = configFor(where)
         if (cfg != config) {
             // settings changed, or first start: reopen the last folder opened in this view
@@ -277,6 +339,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         Downloads.listeners -= downloadsChanged
+        eqStore.prefs.unregisterOnSharedPreferenceChangeListener(eqListener)
         main.removeCallbacks(tick)
         controllerFuture?.let { MediaController.releaseFuture(it) }
         controllerFuture = null
@@ -327,6 +390,47 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Headphones in amber while the correction is on, grey while it is off. */
+    private fun updateEqToggle() {
+        val on = eqStore.label != null
+        eqToggle.setColorFilter(getColor(if (on) R.color.xena_accent else R.color.xena_muted))
+        eqToggle.contentDescription = when {
+            on -> getString(R.string.eq_toggle_on, eqStore.label)
+            eqStore.lastLabel != null -> getString(R.string.eq_toggle_off, eqStore.lastLabel)
+            else -> getString(R.string.eq_toggle)
+        }
+    }
+
+    private fun openSearch() {
+        searchBar.visibility = View.VISIBLE
+        searchField.requestFocus()
+        getSystemService(InputMethodManager::class.java).showSoftInput(searchField, InputMethodManager.SHOW_IMPLICIT)
+    }
+
+    /** Hides the search bar and shows the whole folder again. */
+    private fun closeSearch() {
+        if (searchBar.visibility != View.VISIBLE && query.isEmpty()) return
+        hideKeyboard()
+        searchBar.visibility = View.GONE
+        searchField.setText("") // through the watcher: query = "", whole list
+    }
+
+    private fun hideKeyboard() {
+        getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(searchField.windowToken, 0)
+    }
+
+    /** Recomputes the rows after a new listing or a new search. */
+    private fun applyFilter() {
+        shown = Library.filter(content, query)
+        adapter.notifyDataSetChanged()
+        val none = getString(R.string.search_none)
+        if (query.isNotBlank() && content.tracks.size + content.folders.size > 0) {
+            showStatus(if (shown.tracks.isEmpty() && shown.folders.isEmpty()) none else "")
+        } else if (statusView.text.toString() == none) {
+            showStatus("")
+        }
+    }
+
     /** «Where is your music?» on the first start: the server settings, or a folder of the phone. */
     private fun askWhere() {
         AlertDialog.Builder(this)
@@ -357,6 +461,7 @@ class MainActivity : ComponentActivity() {
 
     /** Shows another view, in [folder] or in the last folder opened there. */
     private fun switchTo(w: Where, folder: String? = null) {
+        closeSearch()
         where = w
         uiPrefs.edit().putString("where", w.name).apply()
         updateTabs()
@@ -436,6 +541,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun open(newPrefix: String) {
+        closeSearch()
         prefix = newPrefix
         config?.let { rememberPrefix(it, newPrefix) }
         load()
@@ -469,6 +575,10 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+        if (item is Library.Track) {
+            actions.add(0, getString(R.string.queue_next) to { enqueue(item, next = true) })
+            actions.add(1, getString(R.string.queue_add) to { enqueue(item, next = false) })
+        }
         if (actions.isEmpty()) return false
         PopupMenu(this, anchor).apply {
             actions.forEachIndexed { i, (title, _) -> menu.add(0, i, i, title) }
@@ -479,6 +589,27 @@ class MainActivity : ComponentActivity() {
             show()
         }
         return true
+    }
+
+    /** «Play next» (after the track playing) or «Add to queue» (at the end). */
+    private fun enqueue(track: Library.Track, next: Boolean) {
+        val c = controller
+        if (c == null) {
+            Toast.makeText(this, R.string.player_not_ready, Toast.LENGTH_SHORT).show()
+            connectController()
+            return
+        }
+        val item = mediaItem(track)
+        if (c.mediaItemCount == 0) {
+            c.setMediaItems(listOf(item))
+            c.prepare()
+        } else if (next) {
+            // after the current track in the order of play; with shuffle, simply after it in the list
+            c.addMediaItem(c.currentMediaItemIndex + 1, item)
+        } else {
+            c.addMediaItem(item)
+        }
+        Toast.makeText(this, getString(if (next) R.string.queue_added_next else R.string.queue_added, Library.title(track.name)), Toast.LENGTH_SHORT).show()
     }
 
     /**
@@ -572,6 +703,7 @@ class MainActivity : ComponentActivity() {
         subtitleView.text = ""
         playFolder.isEnabled = false
         content = Library.Content(emptyList(), emptyList(), 0)
+        shown = content
         local = emptySet()
         adapter.notifyDataSetChanged()
         if (cfg == null) {
@@ -631,12 +763,12 @@ class MainActivity : ComponentActivity() {
     private fun show(result: Result<Library.Content>) {
         result.onFailure {
             content = Library.Content(emptyList(), emptyList(), 0)
+            shown = content
             adapter.notifyDataSetChanged()
             showStatus(describe(it))
             return
         }
         content = result.getOrThrow()
-        adapter.notifyDataSetChanged()
         playFolder.isEnabled = content.tracks.isNotEmpty()
         subtitleView.text = listOfNotNull(
             count(R.plurals.count_tracks, content.tracks.size),
@@ -651,6 +783,7 @@ class MainActivity : ComponentActivity() {
                 else -> ""
             },
         )
+        applyFilter()
     }
 
     private fun count(plural: Int, n: Int) = if (n == 0) null else resources.getQuantityString(plural, n, n)
@@ -663,18 +796,18 @@ class MainActivity : ComponentActivity() {
             return
         }
         askNotificationPermission()
-        val album = Library.folderName(prefix).ifEmpty { config?.label.orEmpty() }
-        val items = content.tracks.map {
-            MediaItem.Builder()
-                .setMediaId(MediaIds.of(where, it.key))
-                .setMediaMetadata(
-                    MediaMetadata.Builder().setTitle(Library.title(it.name)).setAlbumTitle(album).build(),
-                )
-                .build()
-        }
-        c.setMediaItems(items, index, 0L)
+        c.setMediaItems(content.tracks.map { mediaItem(it) }, index, 0L)
         c.prepare()
         c.play()
+    }
+
+    /** A track of the folder on screen, as the player queues it; the album is the folder name. */
+    private fun mediaItem(track: Library.Track): MediaItem {
+        val album = Library.folderName(prefix).ifEmpty { config?.label.orEmpty() }
+        return MediaItem.Builder()
+            .setMediaId(MediaIds.of(where, track.key))
+            .setMediaMetadata(MediaMetadata.Builder().setTitle(Library.title(track.name)).setAlbumTitle(album).build())
+            .build()
     }
 
     private fun connectController() {
@@ -803,14 +936,14 @@ class MainActivity : ComponentActivity() {
 
     /** Rows: folders with an amber «▸», numbered tracks with the format on the right, current track highlighted. */
     private inner class EntryAdapter : BaseAdapter() {
-        private fun up() = if (canGoUp()) 1 else 0 // also while loading or after an error
-        override fun getCount() = up() + content.folders.size + content.tracks.size
+        private fun up() = if (canGoUp() && query.isBlank()) 1 else 0 // also while loading or after an error
+        override fun getCount() = up() + shown.folders.size + shown.tracks.size
         override fun getItem(position: Int): Any {
             val p = position - up()
             return when {
                 p < 0 -> UP
-                p < content.folders.size -> content.folders[p]
-                else -> content.tracks[p - content.folders.size]
+                p < shown.folders.size -> shown.folders[p]
+                else -> shown.tracks[p - shown.folders.size]
             }
         }
         override fun getItemId(position: Int) = position.toLong()

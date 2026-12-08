@@ -82,7 +82,10 @@ class EqProcessor : BaseAudioProcessor() {
     }
 
     override fun onFlush() {
-        state.fill(0.0) // a seek or a new track starts without the tail of the previous audio
+        // The filter memory is kept: ExoPlayer flushes the processors also between two tracks
+        // played without a gap, and clearing it there would add a click to a continuous recording
+        // (a live album). After a seek the audio jumps anyway, so the old memory does no harm.
+        // A new sample rate or channel count designs the filters again, with a clean memory.
     }
 
     override fun onReset() {

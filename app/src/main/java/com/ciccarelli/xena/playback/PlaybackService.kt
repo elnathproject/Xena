@@ -8,6 +8,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.SharedPreferences
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -21,11 +22,14 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
+import androidx.media3.common.Timeline
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.util.EventLogger
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.ExtractorsFactory
 import androidx.media3.session.MediaSession
@@ -62,6 +66,12 @@ import org.json.JSONObject
  * Besides the formats of ExoPlayer, AIFF and WavPack are read by extractors of Xena (formats/).
  * Repeat, shuffle, the queue, the track and the position are kept across restarts: Xena starts
  * paused on the last track that was playing.
+ *
+ * Gapless: ExoPlayer starts loading the next track as soon as the current one is loaded to the end,
+ * and trims the encoder delay and padding that MP3 (LAME header), AAC (iTunSMPB, edit lists), Ogg
+ * and Opus declare. The buffer here is larger than ExoPlayer's default (up to two minutes, 32 MB),
+ * so over a slow or unsteady connection the next track is already on the phone when it starts,
+ * also for uncompressed hi-res files.
  */
 @OptIn(UnstableApi::class)
 class PlaybackService : MediaSessionService() {
@@ -94,7 +104,10 @@ class PlaybackService : MediaSessionService() {
         eqStore = EqStore(this)
         eq.setEq(eqStore.current())
         eqStore.prefs.registerOnSharedPreferenceChangeListener(eqListener)
-        // Headphone correction (AutoEq) as an audio processor of the default sink.
+        val debug = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+        // Headphone correction (AutoEq) as an audio processor of the default sink; in debug builds
+        // the gap probe of the gapless test after it.
+        val processors = if (debug) arrayOf(eq, GapProbe()) else arrayOf(eq)
         val renderers = object : DefaultRenderersFactory(this) {
             override fun buildAudioSink(
                 context: Context,
@@ -103,11 +116,17 @@ class PlaybackService : MediaSessionService() {
             ): AudioSink = DefaultAudioSink.Builder(context)
                 .setEnableFloatOutput(enableFloatOutput)
                 .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
-                .setAudioProcessors(arrayOf(eq))
+                .setAudioProcessors(processors)
                 .build()
         }
         val player = ExoPlayer.Builder(this, renderers)
             .setMediaSourceFactory(DefaultMediaSourceFactory(resolving, extractors))
+            .setLoadControl(
+                DefaultLoadControl.Builder()
+                    .setBufferDurationsMs(50_000, 120_000, 2_500, 5_000)
+                    .setTargetBufferBytes(32 * 1024 * 1024)
+                    .build(),
+            )
             .setAudioAttributes(
                 AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),
                 true, // pause when another app takes the audio focus
@@ -115,11 +134,17 @@ class PlaybackService : MediaSessionService() {
             .setHandleAudioBecomingNoisy(true) // pause when the headphones are unplugged
             .setWakeMode(C.WAKE_MODE_NETWORK) // keep playing with the screen off, Wi-Fi included
             .build()
+        if (debug) player.addAnalyticsListener(EventLogger())
         player.repeatMode = playerPrefs.getInt("repeat", Player.REPEAT_MODE_OFF)
         player.shuffleModeEnabled = playerPrefs.getBoolean("shuffle", false)
         restoreQueue(player)
         player.addListener(object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = saveQueue(player)
+
+            override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+                // tracks added, moved or removed in the queue
+                if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) saveQueue(player)
+            }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 // the position: at every pause, and every 15 s while playing, in case Android
@@ -179,7 +204,12 @@ class PlaybackService : MediaSessionService() {
 
     /** Queue (id, title, album of each track), current track and position. */
     private fun saveQueue(player: Player) {
-        if (closing || player.mediaItemCount == 0) return
+        if (closing) return
+        if (player.mediaItemCount == 0) {
+            // emptied from the queue: nothing to bring back at the next start
+            playerPrefs.edit().remove("queue").remove("index").remove("position").apply()
+            return
+        }
         val queue = JSONArray()
         for (i in 0 until player.mediaItemCount) {
             val item = player.getMediaItemAt(i)

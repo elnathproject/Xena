@@ -76,6 +76,28 @@ object Library {
         return Content(folders, tracks.sortedWith(compareBy(NaturalOrder) { it.name }), other)
     }
 
+    /** Text for searching: lower case, without accents («Café» → «cafe»). */
+    fun fold(text: String): String =
+        Normalizer.normalize(text, Normalizer.Form.NFD).replace(MARKS, "").lowercase()
+
+    private val MARKS = Regex("\\p{Mn}+")
+
+    /** True if every word of [query] appears in [name], ignoring case and accents. */
+    fun matches(name: String, query: String): Boolean {
+        val words = fold(query).split(' ').filter { it.isNotBlank() }
+        if (words.isEmpty()) return true
+        val n = fold(name)
+        return words.all { n.contains(it) }
+    }
+
+    /** Folders and tracks of [content] whose names match [query]; the counts of other files stay. */
+    fun filter(content: Content, query: String): Content =
+        if (query.isBlank()) content else Content(
+            content.folders.filter { matches(it.name, query) },
+            content.tracks.filter { matches(title(it.name), query) },
+            content.otherFiles,
+        )
+
     /** Name of the last folder of a prefix («A/B/» → «B»), or «» for the root. */
     fun folderName(prefix: String) = prefix.trimEnd('/').substringAfterLast('/')
 

@@ -171,6 +171,9 @@ def main():
     tap(rid="repeat")
     time.sleep(2)
     shot(out, "5-expanded.png")
+    queue(out)
+    search(out)
+    headphones(out)
     x, y = find(text="01 - ")
     sh(f"input swipe {x} {y} {x} {y} 900")  # press and hold
     tap(text="Download", exact=True)
@@ -214,6 +217,7 @@ def main():
         time.sleep(1)
     shot(out, "8-restored.png")
     formats(out)
+    gapless(out)
 
 
 def tap_if(text, timeout=8):
@@ -266,6 +270,147 @@ def formats(out):
         shot(out, f"9-format-{i + 1}.png")
         sh("input keyevent KEYCODE_MEDIA_NEXT")
         sh("input keyevent KEYCODE_MEDIA_PLAY")
+
+
+def nodes(rid):
+    """(text, centre) of every node with that id, top to bottom."""
+    root = dump()
+    if root is None:
+        return []
+    found = [(n.get("text") or "", center(n)) for n in root.iter("node") if n.get("resource-id") == f"{PKG}:id/{rid}"]
+    return sorted(found, key=lambda t: t[1][1])
+
+
+def wait_for(check, what, timeout=20):
+    end = time.time() + timeout
+    while time.time() < end:
+        if check():
+            return
+        time.sleep(1)
+    subprocess.run(["adb", "shell", "screencap -p /sdcard/fail.png"], check=False)
+    subprocess.run(["adb", "pull", "/sdcard/fail.png", "screenshots/fail.png"], check=False)
+    raise SystemExit("failed: " + what)
+
+
+def queue(out):
+    """0.7.0: the queue of the album playing (paused): remove a track by swiping, move one by dragging."""
+    tap(rid="queue")
+    find(text="Queue · 6 tracks")
+    shot(out, "10-queue.png")
+    rows = nodes("queue_name")
+    print("queue:", [t for t, _ in rows])
+    (x, y) = next(c for t, c in rows if "Slow Tide" in t)
+    sh(f"input swipe 250 {y} 1000 {y} 250")  # sideways: out of the queue
+    find(text="Queue · 5 tracks")
+    rows = nodes("queue_name")
+    if any("Slow Tide" in t for t, _ in rows):
+        raise SystemExit("the swiped track is still in the queue")
+    # drag the last track by its handle to the top
+    handles = nodes("handle")
+    hx, hy = handles[-1][1]
+    top = rows[0][1][1]
+    sh(f"input swipe {hx} {hy} {hx} {top - 40} 2500")
+    time.sleep(1.5)
+    order = [t for t, _ in nodes("queue_name")]
+    print("queue after the move:", order)
+    if not order or "Coda" not in order[0]:
+        shot(out, "10-queue-fail.png")
+        raise SystemExit("the dragged track did not move to the top")
+    shot(out, "10-queue-moved.png")
+    tap(text="Close", exact=True)
+
+
+def search(out):
+    """0.7.0: the magnifier filters the folder on screen, accents and case ignored."""
+    tap(rid="search")
+    sh("input text GLASS")
+    time.sleep(1)
+    hide_keyboard()
+    wait_for(lambda: [t for t, _ in nodes("name")] == ["03 - Glass Garden"], "search for «glass»")
+    shot(out, "11-search.png")
+    tap(rid="search_close")
+    wait_for(lambda: len(nodes("name")) >= 4, "the whole folder after closing the search")
+
+
+def headphones(out):
+    """0.7.0: the headphones next to Server and Phone switch the correction off and back on."""
+    def desc():
+        root = dump()
+        n = None if root is None else next(
+            (n for n in root.iter("node") if n.get("resource-id") == f"{PKG}:id/eq_toggle"), None)
+        return "" if n is None else n.get("content-desc") or ""
+    tap(rid="eq_toggle")  # no profile yet: the list of the models opens
+    tap(text="Search model or source")
+    sh("input text " + "hd 600 oratory".replace(" ", "%s"))
+    hide_keyboard()
+    tap(text="oratory1990", timeout=90)  # needs the AutoEq list from GitHub
+    wait_for(lambda: "correction on" in desc(), "correction on after choosing a model", 60)
+    tap(rid="eq_toggle")
+    wait_for(lambda: "correction off" in desc(), "correction off after a tap")
+    shot(out, "12-eq-off.png", height=400)
+    tap(rid="eq_toggle")
+    wait_for(lambda: "correction on" in desc() and "HD 600" in desc(), "the same model on again")
+    shot(out, "12-eq-on.png", height=400)
+    print("headphones:", desc())
+
+
+def gapless(out):
+    """
+    0.7.0: a continuous tone cut into three files per format, played from the server. Between
+    the files of one format there must be no silence (GapProbe, debug builds) and no underrun.
+    """
+    lib = os.path.join(os.environ["RUNNER_TEMP"], "shots", "lib", "Gapless")
+    os.makedirs(lib, exist_ok=True)
+    full = os.path.join(os.environ["RUNNER_TEMP"], "shots", "tone.wav")
+    rate, seconds = 44100, 5
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", f"sine=f=440:d={3 * seconds}:sample_rate={rate}",
+                    "-ac", "2", "-c:a", "pcm_s16le", full], check=True)
+    kinds = [
+        ("WAV", "wav", ["-c:a", "pcm_s16le"]),
+        ("FLAC", "flac", ["-c:a", "flac"]),
+        ("MP3", "mp3", ["-c:a", "libmp3lame", "-b:a", "192k"]),
+        ("Vorbis", "ogg", ["-c:a", "libvorbis"]),
+        ("Opus", "opus", ["-c:a", "libopus"]),
+        ("AAC", "m4a", ["-c:a", "aac", "-b:a", "192k"]),
+        ("AIFF", "aiff", ["-c:a", "pcm_s16be"]),
+        ("WavPack", "wv", ["-c:a", "wavpack"]),
+    ]
+    n = 0
+    made = []
+    for label, ext, codec in kinds:
+        for part in range(3):
+            n += 1
+            name = f"{n:02d} - {label} {part + 1}.{ext}"
+            cut = f"atrim=start_sample={part * seconds * rate}:end_sample={(part + 1) * seconds * rate},asetpts=N/SR/TB"
+            r = subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", full, "-af", cut, *codec,
+                                os.path.join(lib, name)], capture_output=True, text=True)
+            if r.returncode != 0:
+                print("skipped", name, r.stderr.strip()[:200])
+                continue
+            made.append(name)
+    print("gapless files:", made)
+    sh("input keyevent KEYCODE_MEDIA_PAUSE")
+    time.sleep(2)
+    tap(text="cloud.example.com", exact=True)
+    tap(text="Gapless", exact=True)
+    adb("logcat", "-c", check=False)
+    tap(text="01 - WAV 1")
+    time.sleep(len(made) * seconds + 20)
+    log = adb("logcat", "-d", "-v", "time", "-s", "XenaGap:*", "EventLogger:*", check=False)
+    with open(os.path.join(out, "gapless.log"), "w") as f:
+        f.write(log)
+    lines = log.splitlines()
+    summary = {
+        "transitions": [l for l in lines if "mediaItem [" in l],
+        "silences": [l for l in lines if "XenaGap" in l],
+        "underruns": [l for l in lines if "audioTrackUnderrun" in l],
+        "audio tracks": [l for l in lines if "audioTrackInit" in l or "audioInputFormat" in l],
+        "errors": [l for l in lines if "Error" in l or "error" in l],
+    }
+    for k, v in summary.items():
+        print(f"gapless {k}: {len(v)}")
+        for l in v:
+            print("   ", l[:300])
 
 
 if __name__ == "__main__":

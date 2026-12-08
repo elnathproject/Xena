@@ -5,8 +5,8 @@
     android:background="@color/xena_bg"
     android:orientation="vertical">
 
-    <!-- Header: where the music comes from (server, downloads, phone), breadcrumb chips,
-         folder name, counts, round play button -->
+    <!-- Header: where the music comes from (server, phone) and the headphone switch, search and
+         menu, breadcrumb chips, folder name, counts, round play button -->
     <RelativeLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -26,23 +26,52 @@
             android:src="@drawable/ic_more"
             android:tint="@color/xena_muted" />
 
+        <ImageButton
+            android:id="@+id/search"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_alignParentTop="true"
+            android:layout_toStartOf="@id/menu"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/search"
+            android:src="@drawable/ic_search"
+            android:tint="@color/xena_muted" />
+
+        <!-- Server and Phone, then the quick switch of the headphone correction -->
         <LinearLayout
-            android:id="@+id/sources"
+            android:id="@+id/sources_row"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="44dp"
             android:layout_alignParentStart="true"
             android:layout_alignParentTop="true"
-            android:layout_marginTop="8dp"
-            android:layout_toStartOf="@id/menu"
-            android:orientation="horizontal" />
+            android:layout_toStartOf="@id/search"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:id="@+id/sources"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal" />
+
+            <ImageButton
+                android:id="@+id/eq_toggle"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/eq_toggle"
+                android:padding="8dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_headset" />
+        </LinearLayout>
 
         <HorizontalScrollView
             android:id="@+id/crumbs_scroll"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_alignParentStart="true"
-            android:layout_below="@id/sources"
-            android:layout_marginTop="12dp"
+            android:layout_below="@id/sources_row"
+            android:layout_marginTop="8dp"
             android:scrollbars="none">
 
             <LinearLayout
@@ -91,6 +120,51 @@
             android:textSize="22sp" />
     </RelativeLayout>
 
+    <!-- Search in the folder: shown by the magnifier, filters the list while typing -->
+    <LinearLayout
+        android:id="@+id/search_bar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="14dp"
+        android:layout_marginBottom="4dp"
+        android:background="@drawable/bg_card"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="12dp"
+        android:visibility="gone">
+
+        <ImageView
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_search"
+            android:tint="@color/xena_muted" />
+
+        <EditText
+            android:id="@+id/search_field"
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_weight="1"
+            android:layout_marginStart="8dp"
+            android:background="@null"
+            android:hint="@string/search_hint"
+            android:imeOptions="actionSearch"
+            android:inputType="text"
+            android:singleLine="true"
+            android:textColor="@color/xena_text"
+            android:textColorHint="@color/xena_faint"
+            android:textSize="15sp" />
+
+        <ImageButton
+            android:id="@+id/search_close"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/search_close"
+            android:src="@drawable/ic_close"
+            android:tint="@color/xena_muted" />
+    </LinearLayout>
+
     <TextView
         android:id="@+id/status"
         android:layout_width="match_parent"
@@ -112,7 +186,7 @@
         android:listSelector="@android:color/transparent" />
 
     <!-- Player: a handle to show more controls, cover art, then title, controls and progress;
-         below, when expanded, time, shuffle and repeat. -->
+         below, when expanded, time, shuffle, queue and repeat. -->
     <LinearLayout
         android:id="@+id/player_bar"
         android:layout_width="match_parent"
@@ -260,6 +334,16 @@
                 android:background="?android:attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@string/shuffle"
                 android:src="@drawable/ic_shuffle" />
+
+            <ImageButton
+                android:id="@+id/queue"
+                android:layout_width="52dp"
+                android:layout_height="44dp"
+                android:layout_marginStart="16dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/queue"
+                android:src="@drawable/ic_queue_music"
+                android:tint="@color/xena_muted" />
 
             <ImageButton
                 android:id="@+id/repeat"

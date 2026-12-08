@@ -60,6 +60,8 @@ dependencies {
     implementation("androidx.activity:activity-ktx:1.9.0")
     implementation("androidx.media3:media3-exoplayer:1.4.1")
     implementation("androidx.media3:media3-session:1.4.1")
+    // The queue: rows moved by dragging and removed by swiping (ItemTouchHelper). Apache-2.0.
+    implementation("androidx.recyclerview:recyclerview:1.3.2")
     // PROPFIND for WebDAV: Android's HttpURLConnection refuses methods it does not know. Apache-2.0.
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     testImplementation("junit:junit:4.13.2")

@@ -181,7 +181,7 @@
     <string name="dl_done_failed">%1$d scaricati, %2$d non riusciti: riprova più tardi.</string>
 
     <!-- Altri comandi del lettore -->
-    <string name="more_controls">Altri comandi: tempo, riproduzione casuale, ripetizione</string>
+    <string name="more_controls">Altri comandi: tempo, riproduzione casuale, coda, ripetizione</string>
     <string name="shuffle">Riproduzione casuale</string>
     <string name="repeat">Ripeti</string>
     <string name="shuffle_on">Riproduzione casuale attiva</string>
@@ -203,4 +203,25 @@
     <string name="dl_ok">Va bene</string>
     <string name="dl_other_folder">Un\'altra cartella</string>
     <string name="dl_where">I download vanno in «%1$s».</string>
+
+    <!-- Ricerca, interruttore delle cuffie, coda -->
+    <string name="search">Cerca in questa cartella</string>
+    <string name="search_hint">Cerca in questa cartella</string>
+    <string name="search_close">Chiudi la ricerca</string>
+    <string name="search_none">Niente in questa cartella corrisponde alla ricerca.</string>
+    <string name="eq_toggle">Correzione cuffie</string>
+    <string name="eq_toggle_on">Correzione cuffie attiva (%1$s). Tocca per spegnerla, tieni premuto per scegliere un altro modello.</string>
+    <string name="eq_toggle_off">Correzione cuffie spenta. Tocca per riaccendere %1$s, tieni premuto per scegliere un altro modello.</string>
+    <string name="queue">Coda</string>
+    <plurals name="queue_title">
+        <item quantity="one">Coda · %d brano</item>
+        <item quantity="other">Coda · %d brani</item>
+    </plurals>
+    <string name="queue_hint">Tocca un brano per ascoltarlo, trascina ≡ per spostarlo, fallo scorrere di lato per toglierlo.</string>
+    <string name="queue_hint_shuffle">Riproduzione casuale attiva: questo è l\'ordine di ascolto e i brani non si spostano. Fai scorrere un brano di lato per toglierlo.</string>
+    <string name="queue_move">Sposta</string>
+    <string name="queue_next">Riproduci dopo</string>
+    <string name="queue_add">Aggiungi alla coda</string>
+    <string name="queue_added_next">«%1$s» sarà il prossimo.</string>
+    <string name="queue_added">«%1$s» aggiunto alla coda.</string>
 </resources>

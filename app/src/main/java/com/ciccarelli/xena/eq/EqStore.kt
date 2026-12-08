@@ -39,8 +39,22 @@ class EqStore(context: Context) {
         return AutoEq.parseParametric(text).takeIf { it.filters.isNotEmpty() }
     }
 
+    /** Turns the correction off, remembering it for [turnOn]. */
     fun turnOff() {
-        prefs.edit().remove(KEY_LABEL).remove(KEY_TEXT).apply()
+        val text = prefs.getString(KEY_TEXT, null)
+        val edit = prefs.edit().remove(KEY_LABEL).remove(KEY_TEXT)
+        if (text != null) edit.putString(KEY_LAST_LABEL, label.orEmpty()).putString(KEY_LAST_TEXT, text)
+        edit.apply()
+    }
+
+    /** Label of the correction turned off last, which [turnOn] brings back; null if there is none. */
+    val lastLabel: String? get() = prefs.getString(KEY_LAST_LABEL, null)?.takeIf { prefs.contains(KEY_LAST_TEXT) }
+
+    /** Brings back the correction turned off last (no network); false if there is none. */
+    fun turnOn(): Boolean {
+        val text = prefs.getString(KEY_LAST_TEXT, null) ?: return false
+        use(prefs.getString(KEY_LAST_LABEL, null).orEmpty(), text)
+        return true
     }
 
     /** Downloads and saves the profile. Network: call it off the main thread. */
@@ -153,5 +167,7 @@ class EqStore(context: Context) {
         const val KEY_TEXT = "text"
         private const val KEY_ETAG = "index_etag"
         private const val KEY_FAVORITES = "favorites"
+        private const val KEY_LAST_LABEL = "last_label"
+        private const val KEY_LAST_TEXT = "last_text"
     }
 }

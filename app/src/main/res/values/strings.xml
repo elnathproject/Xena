@@ -185,7 +185,7 @@
     <string name="dl_done_failed">%1$d downloaded, %2$d failed: try again later.</string>
 
     <!-- More player controls -->
-    <string name="more_controls">More controls: time, shuffle, repeat</string>
+    <string name="more_controls">More controls: time, shuffle, queue, repeat</string>
     <string name="shuffle">Shuffle</string>
     <string name="repeat">Repeat</string>
     <string name="shuffle_on">Shuffle on</string>
@@ -207,4 +207,25 @@
     <string name="dl_ok">OK</string>
     <string name="dl_other_folder">Another folder</string>
     <string name="dl_where">Downloads go into «%1$s».</string>
+
+    <!-- Search, headphone switch, queue -->
+    <string name="search">Search in this folder</string>
+    <string name="search_hint">Search in this folder</string>
+    <string name="search_close">Close the search</string>
+    <string name="search_none">Nothing in this folder matches the search.</string>
+    <string name="eq_toggle">Headphone correction</string>
+    <string name="eq_toggle_on">Headphone correction on (%1$s). Tap to turn it off, press and hold to choose another model.</string>
+    <string name="eq_toggle_off">Headphone correction off. Tap to turn %1$s back on, press and hold to choose another model.</string>
+    <string name="queue">Queue</string>
+    <plurals name="queue_title">
+        <item quantity="one">Queue · %d track</item>
+        <item quantity="other">Queue · %d tracks</item>
+    </plurals>
+    <string name="queue_hint">Tap a track to play it, drag ≡ to move it, swipe it sideways to remove it.</string>
+    <string name="queue_hint_shuffle">Shuffle is on: this is the order of play, and tracks cannot be moved. Swipe a track sideways to remove it.</string>
+    <string name="queue_move">Move</string>
+    <string name="queue_next">Play next</string>
+    <string name="queue_add">Add to queue</string>
+    <string name="queue_added_next">«%1$s» plays next.</string>
+    <string name="queue_added">«%1$s» added to the queue.</string>
 </resources>
