@@ -150,6 +150,24 @@ def main():
     time.sleep(2)
     shot(out, "4-notification.png", height=1000)
     sh("cmd statusbar collapse")
+    time.sleep(2)
+
+    # checks of 0.6.0, not used in the README: more controls, a download, the Downloaded view
+    tap(rid="expand")
+    find(rid="shuffle")
+    tap(rid="repeat")
+    time.sleep(2)
+    shot(out, "5-expanded.png")
+    x, y = find(text="01 - ")
+    sh(f"input swipe {x} {y} {x} {y} 900")  # press and hold
+    tap(text="Download")
+    find(text="✓", timeout=60)
+    shot(out, "6-downloaded-mark.png")
+    tap(text="Downloaded")
+    find(text=ALBUM)
+    tap(text=ALBUM)
+    find(text="01 - ")
+    shot(out, "7-downloads-view.png")
 
 
 if __name__ == "__main__":
