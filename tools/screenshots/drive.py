@@ -197,6 +197,51 @@ def main():
             raise SystemExit("the last track is not shown after a restart")
         time.sleep(1)
     shot(out, "8-restored.png")
+    formats(out)
+
+
+def node_text(rid):
+    root = dump()
+    if root is None:
+        return None
+    for n in root.iter("node"):
+        if n.get("resource-id") == f"{PKG}:id/{rid}":
+            return n.get("text") or ""
+    return None
+
+
+def formats(out):
+    """AIFF and WavPack, read by Xena's own extractors: each track must play and its time advance."""
+    lib = os.path.join(os.environ["RUNNER_TEMP"], "shots", "lib", "Formats")
+    os.makedirs(lib, exist_ok=True)
+    tracks = [
+        ("1 - AIFF 16 bit.aiff", ["-c:a", "pcm_s16be"]),
+        ("2 - AIFF 24 bit.aiff", ["-c:a", "pcm_s24be"]),
+        ("3 - AIFF-C float.aifc", ["-c:a", "pcm_f32be"]),
+        ("4 - AIFF-C sowt.aifc", ["-c:a", "pcm_s16le"]),
+        ("5 - WavPack 16 bit.wv", ["-c:a", "wavpack", "-sample_fmt", "s16p"]),
+        ("6 - WavPack float.wv", ["-c:a", "wavpack", "-sample_fmt", "fltp"]),
+    ]
+    for name, codec in tracks:
+        fmt = ["-f", "aiff"] if ".aif" in name else []
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine=f=330:d=30",
+                        "-ac", "2", "-ar", "44100", *codec, *fmt, os.path.join(lib, name)], check=True)
+    tap(text="Server", exact=True)
+    tap(text="cloud.example.com", exact=True)  # breadcrumb: the root of the server
+    tap(text="Formats", exact=True)
+    tap(text="1 - AIFF")
+    for i, (name, _) in enumerate(tracks):
+        time.sleep(9)
+        sh("input keyevent KEYCODE_MEDIA_PAUSE")
+        time.sleep(2)
+        title, position = node_text("now_playing"), node_text("time_position")
+        print(f"{name}: title={title!r} position={position!r}")
+        if not title or title not in name or not position or position < "0:05":
+            shot(out, f"9-format-fail-{i + 1}.png")
+            raise SystemExit(f"{name} does not play")
+        shot(out, f"9-format-{i + 1}.png")
+        sh("input keyevent KEYCODE_MEDIA_NEXT")
+        sh("input keyevent KEYCODE_MEDIA_PLAY")
 
 
 if __name__ == "__main__":

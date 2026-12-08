@@ -9,6 +9,8 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.content.Intent
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -120,7 +122,10 @@ class PlaybackService : MediaSessionService() {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = saveQueue(player)
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
-                if (!isPlaying) saveQueue(player) // the position, at every pause
+                // the position: at every pause, and every 15 s while playing, in case Android
+                // closes Xena without notice
+                main.removeCallbacks(saveWhilePlaying)
+                if (isPlaying) main.postDelayed(saveWhilePlaying, SAVE_EVERY_MS) else saveQueue(player)
             }
 
             override fun onPositionDiscontinuity(
@@ -216,6 +221,15 @@ class PlaybackService : MediaSessionService() {
         player.setMediaItems(items, index, playerPrefs.getLong("position", 0L))
     }
 
+    private val main = Handler(Looper.getMainLooper())
+
+    private val saveWhilePlaying = object : Runnable {
+        override fun run() {
+            session?.player?.let { saveQueue(it) }
+            main.postDelayed(this, SAVE_EVERY_MS)
+        }
+    }
+
     /** Set when Xena is closed on purpose: the cleared queue is not saved over the last one. */
     private var closing = false
 
@@ -250,6 +264,7 @@ class PlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         eqStore.prefs.unregisterOnSharedPreferenceChangeListener(eqListener)
+        main.removeCallbacks(saveWhilePlaying)
         session?.player?.let { saveQueue(it) }
         session?.run {
             player.release()
@@ -261,6 +276,7 @@ class PlaybackService : MediaSessionService() {
 
     companion object {
         const val SCHEME = "xena"
+        private const val SAVE_EVERY_MS = 15_000L
 
         /** [id]: the mediaId of the track, from [MediaIds]. */
         fun uriFor(id: String): Uri =
