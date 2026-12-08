@@ -6,4 +6,5 @@
     <item android:id="@+id/action_downloads_folder" android:title="@string/menu_downloads_folder" android:showAsAction="never" />
     <item android:id="@+id/action_eq" android:title="@string/eq_title" android:showAsAction="never" />
     <item android:id="@+id/action_settings" android:title="@string/settings" android:showAsAction="never" />
+    <item android:id="@+id/action_about" android:title="@string/about" android:showAsAction="never" />
 </menu>

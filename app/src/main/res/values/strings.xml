@@ -228,4 +228,15 @@
     <string name="queue_add">Add to queue</string>
     <string name="queue_added_next">«%1$s» plays next.</string>
     <string name="queue_added">«%1$s» added to the queue.</string>
+
+    <!-- About -->
+    <string name="about">About</string>
+    <string name="about_version">Version %1$s</string>
+    <string name="about_text"><![CDATA[<p>Music player for an S3 bucket, a WebDAV server and the folders of the phone, with headphone correction from AutoEq.</p>
+<p><b>Credits</b><br>
+Headphone profiles: <a href="https://github.com/jaakkopasanen/AutoEq">AutoEq</a> by Jaakko Pasanen (MIT license), with the measurements of the sources named next to each model.<br>
+WavPack decoder in Java by Peter McQuillan (BSD license).<br>
+AndroidX Media3 (ExoPlayer), Core, Activity and RecyclerView; OkHttp; Material Design icons (Apache License 2.0).</p>
+<p>Designed and built by Alessandro Ciccarelli.<br><a href="https://alessandrociccarelli.com">alessandrociccarelli.com</a></p>
+<p><small>© 2026. Free software under the GNU GPL, version 3 or later. <a href="https://github.com/elnathproject/Xena">Source code</a>. No analytics, ads or tracking: Xena connects only to your server and, for the headphone correction, to GitHub.</small></p>]]></string>
 </resources>

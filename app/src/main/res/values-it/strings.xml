@@ -224,4 +224,15 @@
     <string name="queue_add">Aggiungi alla coda</string>
     <string name="queue_added_next">«%1$s» sarà il prossimo.</string>
     <string name="queue_added">«%1$s» aggiunto alla coda.</string>
+
+    <!-- Informazioni -->
+    <string name="about">Informazioni</string>
+    <string name="about_version">Versione %1$s</string>
+    <string name="about_text"><![CDATA[<p>Lettore musicale per un bucket S3, un server WebDAV e le cartelle del telefono, con la correzione delle cuffie di AutoEq.</p>
+<p><b>Crediti</b><br>
+Profili delle cuffie: <a href="https://github.com/jaakkopasanen/AutoEq">AutoEq</a> di Jaakko Pasanen (licenza MIT), con le misure delle fonti indicate accanto a ogni modello.<br>
+Decoder WavPack in Java di Peter McQuillan (licenza BSD).<br>
+AndroidX Media3 (ExoPlayer), Core, Activity e RecyclerView; OkHttp; icone Material Design (Apache License 2.0).</p>
+<p>Progettato e realizzato da Alessandro Ciccarelli.<br><a href="https://alessandrociccarelli.com">alessandrociccarelli.com</a></p>
+<p><small>© 2026. Software libero con licenza GNU GPL, versione 3 o successiva. <a href="https://github.com/elnathproject/Xena">Codice sorgente</a>. Nessuna statistica, pubblicità o tracciamento: Xena si collega solo al tuo server e, per la correzione delle cuffie, a GitHub.</small></p>]]></string>
 </resources>

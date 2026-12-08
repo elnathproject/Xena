@@ -174,6 +174,11 @@ def main():
     queue(out)
     search(out)
     headphones(out)
+    tap(rid="menu")  # ⋮ → About: version, credits, author, license
+    tap(text="About", exact=True)
+    find(text="Designed and built")
+    shot(out, "13-about.png")
+    tap(text="Close", exact=True)
     x, y = find(text="01 - ")
     sh(f"input swipe {x} {y} {x} {y} 900")  # press and hold
     tap(text="Download", exact=True)

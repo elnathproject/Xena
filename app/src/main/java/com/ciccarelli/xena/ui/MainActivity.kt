@@ -383,6 +383,7 @@ class MainActivity : ComponentActivity() {
                     R.id.action_downloads_folder -> folderDialog(Folder.DOWNLOADS)
                     R.id.action_eq -> EqDialog(this@MainActivity).show()
                     R.id.action_settings -> startActivity(Intent(this@MainActivity, SettingsActivity::class.java))
+                    R.id.action_about -> about()
                 }
                 true
             }
@@ -429,6 +430,31 @@ class MainActivity : ComponentActivity() {
         } else if (statusView.text.toString() == none) {
             showStatus("")
         }
+    }
+
+    /** ⋮ → About: what Xena is, version, credits, author and license, with links that open in the browser. */
+    private fun about() {
+        val version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull().orEmpty()
+        val pad = (22 * resources.displayMetrics.density).toInt()
+        val text = TextView(this).apply {
+            text = android.text.Html.fromHtml(
+                "<p>" + getString(R.string.about_version, version) + "</p>" + getString(R.string.about_text),
+                android.text.Html.FROM_HTML_MODE_COMPACT,
+            )
+            movementMethod = android.text.method.LinkMovementMethod.getInstance()
+            setLinkTextColor(getColor(R.color.xena_accent))
+            setTextColor(getColor(R.color.xena_text))
+            textSize = 14f
+            setLineSpacing(0f, 1.15f)
+            setPadding(pad, pad / 2, pad, 0)
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.app_name)
+            .setView(android.widget.ScrollView(this).apply { addView(text) })
+            .setPositiveButton(R.string.close, null)
+            .create()
+        dialog.window?.setBackgroundDrawableResource(R.drawable.bg_card)
+        dialog.show()
     }
 
     /** «Where is your music?» on the first start: the server settings, or a folder of the phone. */
