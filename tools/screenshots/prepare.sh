@@ -79,7 +79,7 @@ album "Solo Piano Sketches" "Mara Ollen" "Solo Piano Sketches" 0x2e2e2e 0x9fb8c8
 find "$W/lib" -type f | sort
 
 # --- WebDAV server over HTTPS, no authentication (the emulator reaches it as 10.0.2.2)
-nohup rclone serve webdav "$W/lib" --addr 127.0.0.1:8443 --cert "$W/cert/server.pem" --key "$W/cert/server.key" \
+nohup rclone serve webdav "$W/lib" --addr 127.0.0.1:8443 --cert "$W/cert/server.pem" --key "$W/cert/server.key" --dir-cache-time 1s \
   > "$W/rclone.log" 2>&1 &
 for _ in $(seq 20); do curl -sf --cacert "$W/cert/ca.pem" -X PROPFIND -H "Depth: 1" https://127.0.0.1:8443/ >/dev/null && break; sleep 1; done
 curl -sf --cacert "$W/cert/ca.pem" -X PROPFIND -H "Depth: 1" https://127.0.0.1:8443/ | grep -io "<d:href>[^<]*" | head
