@@ -32,7 +32,7 @@ def sh(cmd):
 def dump():
     """The current view hierarchy, or None if uiautomator cannot get it."""
     for _ in range(5):
-        out = sh("uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; cat /sdcard/ui.xml")
+        out = adb("shell", "uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; cat /sdcard/ui.xml", check=False)
         if out.lstrip().startswith("<?xml"):
             return ET.fromstring(out)
         time.sleep(1)
@@ -60,6 +60,7 @@ def find(rid=None, text=None, timeout=40, scroll=False):
         if scroll:
             sh("input swipe 540 1800 540 900 300")
         time.sleep(1)
+    print(adb("logcat", "-d", "-b", "crash", check=False))  # an app crash, if that is the reason
     raise SystemExit(f"not found: id={rid} text={text}")
 
 
