@@ -13,6 +13,7 @@ import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
@@ -23,6 +24,8 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.extractor.DefaultExtractorsFactory
+import androidx.media3.extractor.ExtractorsFactory
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.ciccarelli.xena.data.ConfigStore
@@ -31,26 +34,32 @@ import com.ciccarelli.xena.data.Where
 import com.ciccarelli.xena.download.Downloads
 import com.ciccarelli.xena.eq.EqProcessor
 import com.ciccarelli.xena.eq.EqStore
-import com.ciccarelli.xena.source.DownloadsConfig
+import com.ciccarelli.xena.formats.AiffExtractor
+import com.ciccarelli.xena.formats.WavPackExtractor
 import com.ciccarelli.xena.source.PhoneConfig
 import com.ciccarelli.xena.source.Playable
 import com.ciccarelli.xena.ui.MainActivity
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import java.io.IOException
+import org.json.JSONArray
+import org.json.JSONException
+import org.json.JSONObject
 
 /**
  * Background playback with ExoPlayer and a MediaSession: Media3 provides the notification and the
  * lock screen controls (play/pause, next, previous).
  *
- * Queued tracks have an internal address «xena://track?id=<r|d|p>:<key>»: the real address is
+ * Queued tracks have an internal address «xena://track?id=<r|p>:<key>»: the real address is
  * created only when ExoPlayer opens the file (ResolvingDataSource). For S3 it is a presigned URL, so
  * the signature is always fresh, even after hours of listening and on every seek; for WebDAV it is
  * the file URL with the Authorization header, which never ends up in the track URI. A server track
- * that has been downloaded plays from the local copy, without network; the tracks of the downloads
- * and of the phone folder are local files («file://», «content://»).
+ * that has been downloaded plays from the local copy, without network; the tracks of the phone
+ * folder are local documents («content://»).
  *
- * Repeat and shuffle are kept across restarts.
+ * Besides the formats of ExoPlayer, AIFF and WavPack are read by extractors of Xena (formats/).
+ * Repeat, shuffle, the queue, the track and the position are kept across restarts: Xena starts
+ * paused on the last track that was playing.
  */
 @OptIn(UnstableApi::class)
 class PlaybackService : MediaSessionService() {
@@ -96,7 +105,7 @@ class PlaybackService : MediaSessionService() {
                 .build()
         }
         val player = ExoPlayer.Builder(this, renderers)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(resolving))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(resolving, extractors))
             .setAudioAttributes(
                 AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),
                 true, // pause when another app takes the audio focus
@@ -106,7 +115,22 @@ class PlaybackService : MediaSessionService() {
             .build()
         player.repeatMode = playerPrefs.getInt("repeat", Player.REPEAT_MODE_OFF)
         player.shuffleModeEnabled = playerPrefs.getBoolean("shuffle", false)
+        restoreQueue(player)
         player.addListener(object : Player.Listener {
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = saveQueue(player)
+
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (!isPlaying) saveQueue(player) // the position, at every pause
+            }
+
+            override fun onPositionDiscontinuity(
+                oldPosition: Player.PositionInfo,
+                newPosition: Player.PositionInfo,
+                reason: Int,
+            ) {
+                if (reason == Player.DISCONTINUITY_REASON_SEEK) saveQueue(player)
+            }
+
             override fun onRepeatModeChanged(repeatMode: Int) {
                 playerPrefs.edit().putInt("repeat", repeatMode).apply()
             }
@@ -134,16 +158,66 @@ class PlaybackService : MediaSessionService() {
 
     private val playerPrefs by lazy { getSharedPreferences("xena_player", MODE_PRIVATE) }
 
+    /** AIFF and WavPack first (they recognise their files at once), then those of ExoPlayer. */
+    private val extractors = ExtractorsFactory {
+        arrayOf(AiffExtractor(), WavPackExtractor(), *DefaultExtractorsFactory().createExtractors())
+    }
+
     /** Real address of a queued track; called by ExoPlayer on its loading thread. */
     private fun playable(where: Where, key: String): Playable = when (where) {
         Where.REMOTE -> {
             val cfg = ConfigStore(this).load() ?: throw IOException("No settings")
-            val local = Downloads.file(this, cfg.label, key)
-            if (local.isFile) Playable(Uri.fromFile(local).toString()) else cfg.client().playable(key)
+            Downloads.local(this, cfg.label, key)?.let { Playable(it.toString()) } ?: cfg.client().playable(key)
         }
-        Where.DOWNLOADS -> DownloadsConfig(Downloads.root(this), "").client().playable(key)
         Where.PHONE -> (PhoneConfig.load(this) ?: throw IOException("No phone folder")).client().playable(key)
     }
+
+    /** Queue (id, title, album of each track), current track and position. */
+    private fun saveQueue(player: Player) {
+        if (closing || player.mediaItemCount == 0) return
+        val queue = JSONArray()
+        for (i in 0 until player.mediaItemCount) {
+            val item = player.getMediaItemAt(i)
+            queue.put(
+                JSONObject()
+                    .put("id", item.mediaId)
+                    .put("title", item.mediaMetadata.title?.toString().orEmpty())
+                    .put("album", item.mediaMetadata.albumTitle?.toString().orEmpty()),
+            )
+        }
+        playerPrefs.edit()
+            .putString("queue", queue.toString())
+            .putInt("index", player.currentMediaItemIndex)
+            .putLong("position", player.currentPosition.coerceAtLeast(0))
+            .apply()
+    }
+
+    /** The last queue, paused on the last track: nothing is loaded until play is pressed. */
+    private fun restoreQueue(player: Player) {
+        val raw = playerPrefs.getString("queue", null) ?: return
+        val items = try {
+            val a = JSONArray(raw)
+            (0 until a.length()).map { i ->
+                val o = a.getJSONObject(i)
+                val id = o.getString("id")
+                MediaItem.Builder()
+                    .setMediaId(id)
+                    .setUri(uriFor(id))
+                    .setMediaMetadata(
+                        MediaMetadata.Builder().setTitle(o.optString("title")).setAlbumTitle(o.optString("album")).build(),
+                    )
+                    .build()
+            }
+        } catch (e: JSONException) {
+            return
+        }
+        if (items.isEmpty()) return
+        val index = playerPrefs.getInt("index", 0).coerceIn(0, items.size - 1)
+        player.setMediaItems(items, index, playerPrefs.getLong("position", 0L))
+    }
+
+    /** Set when Xena is closed on purpose: the cleared queue is not saved over the last one. */
+    private var closing = false
 
     /**
      * Tracks arrive from the UI with only their id as mediaId: the internal address is rebuilt here,
@@ -166,6 +240,8 @@ class PlaybackService : MediaSessionService() {
      */
     override fun onTaskRemoved(rootIntent: Intent?) {
         session?.player?.run {
+            saveQueue(this)
+            closing = true
             stop()
             clearMediaItems()
         }
@@ -174,6 +250,7 @@ class PlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         eqStore.prefs.unregisterOnSharedPreferenceChangeListener(eqListener)
+        session?.player?.let { saveQueue(it) }
         session?.run {
             player.release()
             release()

@@ -46,8 +46,8 @@ def center(node):
     return (x1 + x2) // 2, (y1 + y2) // 2
 
 
-def find(rid=None, text=None, timeout=40, scroll=False):
-    """Centre of the first node with that id (in the app) or containing that text."""
+def find(rid=None, text=None, timeout=40, scroll=False, exact=False):
+    """Centre of the first node with that id (in the app) or containing that text (case ignored)."""
     end = time.time() + timeout
     while time.time() < end:
         root = dump()
@@ -55,7 +55,8 @@ def find(rid=None, text=None, timeout=40, scroll=False):
             for n in root.iter("node"):
                 if rid and n.get("resource-id") == f"{PKG}:id/{rid}":
                     return center(n)
-                if text and text in (n.get("text") or ""):
+                label = (n.get("text") or "").lower()
+                if text and (label == text.lower() if exact else text.lower() in label):
                     return center(n)
         if scroll:
             sh("input swipe 540 1800 540 900 300")
@@ -164,15 +165,38 @@ def main():
     shot(out, "5-expanded.png")
     x, y = find(text="01 - ")
     sh(f"input swipe {x} {y} {x} {y} 900")  # press and hold
-    tap(text="Download")
+    tap(text="Download", exact=True)
+    # no folder of the phone yet: Xena asks for one, the system picker opens on Music
+    tap(text="Choose the folder on the phone", exact=True)
+    tap(text="Use this folder", exact=True)
+    tap(text="Allow", exact=True)
     find(text="✓", timeout=60)
     shot(out, "6-downloaded-mark.png")
-    tap(text="Downloaded")
-    tap(text="cloud.example.com")  # one folder for each server
-    tap(text=ALBUM)
-    tap(text="01 - ")  # plays from the phone
+
+    # the download is a normal file in Music/Xena/<server>/<album>/, played from the Phone view
+    tap(text="Phone", exact=True)
+    tap(text="Xena", exact=True)
+    tap(text="cloud.example.com", exact=True)
+    tap(text=ALBUM, exact=True)
+    tap(text="01 - ")
     time.sleep(6)
-    shot(out, "7-downloads-view.png")
+    shot(out, "7-phone-view.png")
+
+    # Xena closed and opened again: paused on the last track
+    sh(f"am force-stop {PKG}")
+    time.sleep(2)
+    sh(f"am start -W -n {PKG}/.ui.MainActivity")
+    end = time.time() + 40
+    while True:
+        root = dump()
+        node = None if root is None else next(
+            (n for n in root.iter("node") if n.get("resource-id") == f"{PKG}:id/now_playing"), None)
+        if node is not None and "Lantern" in (node.get("text") or ""):
+            break
+        if time.time() > end:
+            raise SystemExit("the last track is not shown after a restart")
+        time.sleep(1)
+    shot(out, "8-restored.png")
 
 
 if __name__ == "__main__":

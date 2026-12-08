@@ -150,14 +150,12 @@
 
     <!-- Da dove viene la musica -->
     <string name="tab_remote">Server</string>
-    <string name="tab_downloads">Scaricati</string>
     <string name="tab_phone">Telefono</string>
     <string name="start_title">Dove si trova la tua musica?</string>
     <string name="start_remote">Su un server (S3 o WebDAV)</string>
     <string name="start_phone">In una cartella di questo telefono</string>
     <string name="choose_folder">Scegli la cartella sul telefono</string>
     <string name="phone_none">Nessuna cartella del telefono scelta: menu ⋮ → Scegli la cartella sul telefono.</string>
-    <string name="downloads_empty">Ancora niente di scaricato. In Server tieni premuto su un brano o su una cartella e scegli Scarica.</string>
     <string name="err_local_access">La cartella del telefono non è più leggibile: sceglila di nuovo dal menu ⋮.</string>
     <string name="err_local_not_found">Non trovato sul telefono: aggiorna la cartella.</string>
 
@@ -169,6 +167,8 @@
     <string name="dl_remove_folder">Elimina i download di questa cartella</string>
     <string name="dl_delete">Elimina</string>
     <string name="dl_delete_confirm">Eliminare «%1$s» dal telefono?</string>
+    <string name="dl_delete_failed">Non è stato possibile eliminarlo: aggiorna la cartella e riprova.</string>
+    <string name="dl_choose_folder">I download vanno in una cartella «Xena» dentro una cartella del telefono (per esempio Musica): li vedi nella vista Telefono e li possono suonare anche le altre app. Scegli quella cartella.</string>
     <string name="dl_started">Download avviato: l\'avanzamento è nella notifica.</string>
     <string name="dl_channel">Download</string>
     <string name="dl_preparing">Preparazione del download…</string>

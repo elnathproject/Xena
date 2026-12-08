@@ -14,6 +14,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.DocumentsContract
 import android.view.View
 import android.view.ViewGroup
 import android.widget.BaseAdapter
@@ -41,24 +42,23 @@ import androidx.media3.session.SessionToken
 import com.ciccarelli.xena.R
 import com.ciccarelli.xena.data.ConfigStore
 import com.ciccarelli.xena.data.Library
+import com.ciccarelli.xena.data.LocalPaths
 import com.ciccarelli.xena.data.MediaIds
 import com.ciccarelli.xena.data.Where
 import com.ciccarelli.xena.download.DownloadService
 import com.ciccarelli.xena.download.Downloads
 import com.ciccarelli.xena.eq.EqStore
 import com.ciccarelli.xena.playback.PlaybackService
-import com.ciccarelli.xena.source.DownloadsConfig
 import com.ciccarelli.xena.source.PhoneConfig
 import com.ciccarelli.xena.source.SourceConfig
 import com.google.common.util.concurrent.ListenableFuture
-import java.io.File
 import java.io.IOException
 import java.util.Locale
 import java.util.concurrent.Executors
 
 /**
  * Folder browsing and player controls (dark interface «B»). At the top, where the music comes from:
- * the server (S3 bucket or WebDAV), the tracks downloaded from it, or a folder of the phone; then
+ * the server (S3 bucket or WebDAV) or a folder of the phone, where the downloads also go; then
  * tappable breadcrumb chips, large folder name, round play button, numbered tracks, and the player
  * at the bottom with a draggable progress bar, which expands to show time, shuffle and repeat.
  * Press and hold a track or a folder of the server to download it.
@@ -101,11 +101,15 @@ class MainActivity : ComponentActivity() {
     private val adapter = EntryAdapter()
     private val tabs = mutableMapOf<Where, TextView>()
 
+    /** Download asked before a folder of the phone was chosen: it starts once the folder is chosen. */
+    private var waitingDownload: List<String>? = null
+
     private val pickFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        if (uri != null) {
-            PhoneConfig.save(this, uri)
-            switchTo(Where.PHONE)
-        }
+        val waiting = waitingDownload
+        waitingDownload = null
+        if (uri == null) return@registerForActivityResult
+        PhoneConfig.save(this, uri)
+        if (waiting != null) download(waiting) else switchTo(Where.PHONE)
     }
 
     private val downloadsChanged: () -> Unit = { main.post { refreshLocal() } }
@@ -157,7 +161,6 @@ class MainActivity : ComponentActivity() {
             chip.text = getString(
                 when (w) {
                     Where.REMOTE -> R.string.tab_remote
-                    Where.DOWNLOADS -> R.string.tab_downloads
                     Where.PHONE -> R.string.tab_phone
                 },
             )
@@ -332,7 +335,6 @@ class MainActivity : ComponentActivity() {
 
     private fun configFor(w: Where): SourceConfig? = when (w) {
         Where.REMOTE -> ConfigStore(this).load()
-        Where.DOWNLOADS -> DownloadsConfig(Downloads.root(this), getString(R.string.tab_downloads))
         Where.PHONE -> PhoneConfig.load(this)
     }
 
@@ -370,7 +372,10 @@ class MainActivity : ComponentActivity() {
 
     private fun chooseFolder() {
         try {
-            pickFolder.launch(null)
+            // the picker opens on the folder already chosen, or on Music
+            val start = PhoneConfig.load(this)?.tree
+                ?: DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Music")
+            pickFolder.launch(start)
         } catch (e: android.content.ActivityNotFoundException) {
             Toast.makeText(this, R.string.err_generic, Toast.LENGTH_SHORT).show()
         }
@@ -397,25 +402,29 @@ class MainActivity : ComponentActivity() {
     private fun itemMenu(anchor: View, item: Any): Boolean {
         val cfg = config ?: return false
         val actions = mutableListOf<Pair<String, () -> Unit>>()
-        val root = Downloads.root(this)
         when (where) {
             Where.REMOTE -> when (item) {
-                is Library.Track -> if (item.name in local) {
-                    actions += getString(R.string.dl_remove) to { removeDownload(Downloads.file(this, cfg.label, item.key), Library.title(item.name)) }
+                is Library.Track -> if (LocalPaths.segment(item.name) in local) {
+                    actions += getString(R.string.dl_remove) to { removeDownload(Downloads.path(cfg.label, item.key), Library.title(item.name)) }
                 } else {
                     actions += getString(R.string.dl_track) to { download(listOf(item.key)) }
                 }
                 is Library.Folder -> {
                     actions += getString(R.string.dl_folder) to { download(listOf(item.prefix)) }
-                    val dir = Downloads.file(this, cfg.label, item.prefix)
-                    if (dir.isDirectory) actions += getString(R.string.dl_remove_folder) to { removeDownload(dir, item.name) }
+                    if (LocalPaths.segment(item.name) in local) {
+                        actions += getString(R.string.dl_remove_folder) to { removeDownload(Downloads.path(cfg.label, item.prefix), item.name) }
+                    }
                 }
             }
-            Where.DOWNLOADS -> when (item) {
-                is Library.Track -> actions += getString(R.string.dl_remove) to { removeDownload(File(root, item.key), Library.title(item.name)) }
-                is Library.Folder -> actions += getString(R.string.dl_remove_folder) to { removeDownload(File(root, item.prefix), item.name) }
+            // in the folder of the phone, only what Xena downloaded can be deleted from here
+            Where.PHONE -> when (item) {
+                is Library.Track -> if (item.key.startsWith(LocalPaths.FOLDER + "/")) {
+                    actions += getString(R.string.dl_remove) to { removeDownload(item.key, Library.title(item.name)) }
+                }
+                is Library.Folder -> if (item.prefix.startsWith(LocalPaths.FOLDER + "/")) {
+                    actions += getString(R.string.dl_remove_folder) to { removeDownload(item.prefix, item.name) }
+                }
             }
-            Where.PHONE -> Unit
         }
         if (actions.isEmpty()) return false
         PopupMenu(this, anchor).apply {
@@ -429,9 +438,24 @@ class MainActivity : ComponentActivity() {
         return true
     }
 
-    /** Keys of tracks, or prefixes of folders, of the server. */
+    /**
+     * Keys of tracks, or prefixes of folders, of the server. The files go into the «Xena» folder
+     * inside the folder of the phone: without one (or without permission to write in it) Xena
+     * first asks to choose it.
+     */
     private fun download(keys: List<String>) {
         if (keys.isEmpty()) return
+        if (PhoneConfig.load(this)?.canWrite != true) {
+            AlertDialog.Builder(this)
+                .setMessage(R.string.dl_choose_folder)
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(R.string.choose_folder) { _, _ ->
+                    waitingDownload = keys
+                    chooseFolder()
+                }
+                .show()
+            return
+        }
         askNotificationPermission()
         Downloads.pending += keys.filterNot { it.endsWith("/") }
         DownloadService.enqueue(this, keys)
@@ -439,14 +463,22 @@ class MainActivity : ComponentActivity() {
         adapter.notifyDataSetChanged()
     }
 
-    private fun removeDownload(f: File, name: String) {
+    /** [path]: inside the folder of the phone («Xena/bucket/Album/01.mp3», or a folder ending in «/»). */
+    private fun removeDownload(path: String, name: String) {
         AlertDialog.Builder(this)
             .setMessage(getString(R.string.dl_delete_confirm, name))
             .setNegativeButton(R.string.cancel, null)
             .setPositiveButton(R.string.dl_delete) { _, _ ->
                 io.execute {
-                    Downloads.delete(this, f)
-                    runOnUiThread { if (where == Where.DOWNLOADS) load() }
+                    val ok = runCatching {
+                        val phone = PhoneConfig.load(this)?.source() ?: error("no folder")
+                        phone.delete(phone.find(path) ?: error("not found"))
+                    }.isSuccess
+                    Downloads.changed()
+                    runOnUiThread {
+                        if (!ok) Toast.makeText(this, R.string.dl_delete_failed, Toast.LENGTH_SHORT).show()
+                        if (where == Where.PHONE) load()
+                    }
                 }
             }
             .show()
@@ -455,14 +487,18 @@ class MainActivity : ComponentActivity() {
     /** Server view: the ✓ and «…» marks after a download or a deletion. */
     private fun refreshLocal() {
         val cfg = config
-        if (where == Where.REMOTE && cfg != null) local = Downloads.names(this, cfg.label, prefix)
-        adapter.notifyDataSetChanged()
+        if (where != Where.REMOTE || cfg == null) return
+        val shown = prefix
+        io.execute {
+            val names = Downloads.names(this, cfg.label, shown)
+            runOnUiThread {
+                if (where == Where.REMOTE && prefix == shown) {
+                    local = names
+                    adapter.notifyDataSetChanged()
+                }
+            }
+        }
     }
-
-    private val uiPrefs by lazy { getSharedPreferences("xena_ui", MODE_PRIVATE) }
-
-    /** Going up stops at the starting folder chosen in the settings. */
-    private fun canGoUp() = prefix.length > (config?.root ?: "").length
 
     private fun load() {
         val cfg = config
@@ -546,8 +582,6 @@ class MainActivity : ComponentActivity() {
         ).joinToString(" · ")
         showStatus(
             when {
-                where == Where.DOWNLOADS && prefix.isEmpty() && content.folders.isEmpty() && content.tracks.isEmpty() ->
-                    getString(R.string.downloads_empty)
                 content.folders.isEmpty() && content.tracks.isEmpty() && content.otherFiles > 0 ->
                     getString(R.string.no_tracks)
                 content.folders.isEmpty() && content.tracks.isEmpty() -> getString(R.string.empty_folder)
@@ -752,7 +786,7 @@ class MainActivity : ComponentActivity() {
                     val ext = item.name.substringAfterLast('.', "").uppercase()
                     format.text = when {
                         where != Where.REMOTE -> ext
-                        item.name in local -> "✓ $ext" // downloaded: plays without network
+                        LocalPaths.segment(item.name) in local -> "✓ $ext" // downloaded: plays without network
                         item.key in Downloads.pending -> "… $ext"
                         else -> ext
                     }

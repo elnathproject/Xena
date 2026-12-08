@@ -5,38 +5,34 @@
 package com.ciccarelli.xena.download
 
 import android.content.Context
+import android.net.Uri
 import com.ciccarelli.xena.data.LocalPaths
-import java.io.File
+import com.ciccarelli.xena.source.PhoneConfig
+import com.ciccarelli.xena.source.PhoneSource
 import java.util.Collections
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
- * Tracks downloaded from the server, in the app's own storage («files/downloads/<server>/<key>»):
- * they play without network and are deleted with the app. The playback service uses the local copy
- * of a server track whenever there is one.
+ * Tracks downloaded from the server: normal files in «<folder of the phone>/Xena/<server>/<key>»,
+ * visible to the other apps and kept if Xena is uninstalled. The playback service uses the local
+ * copy of a server track whenever there is one.
  */
 object Downloads {
-    fun root(context: Context) = File(context.applicationContext.filesDir, "downloads")
+    /** The folder of the phone, if Xena can write in it. */
+    fun phone(context: Context): PhoneSource? = PhoneConfig.load(context)?.takeIf { it.canWrite }?.source()
 
-    /** Local file of a server track, or folder of a server prefix. */
-    fun file(context: Context, label: String, key: String) = File(root(context), LocalPaths.of(label, key))
+    /** Path inside the folder of the phone of a server track («…/01.mp3») or folder («…/Album/»). */
+    fun path(label: String, key: String): String =
+        LocalPaths.of(label, key) + if (key.endsWith("/") || key.isEmpty()) "/" else ""
 
-    /** Names of the tracks of a server folder that are already downloaded. */
+    /** Names (as written on the phone) of the tracks and folders of a server folder already downloaded. */
     fun names(context: Context, label: String, prefix: String): Set<String> =
-        file(context, label, prefix).list()?.filterNot { it.endsWith(LocalPaths.PART) }?.toSet() ?: emptySet()
+        PhoneConfig.load(context)?.source()?.names(path(label, prefix))
+            ?.filterNot { it.endsWith(LocalPaths.PART) }?.toSet() ?: emptySet()
 
-    /** Deletes a file or a whole folder, then the folders left empty above it. */
-    fun delete(context: Context, f: File) {
-        val root = root(context)
-        if (!f.canonicalPath.startsWith(root.canonicalPath + File.separator)) return
-        f.deleteRecursively()
-        var parent = f.parentFile
-        while (parent != null && parent != root && parent.list()?.isEmpty() == true) {
-            parent.delete()
-            parent = parent.parentFile
-        }
-        changed()
-    }
+    /** The local copy of a server track, or null. */
+    fun local(context: Context, label: String, key: String): Uri? =
+        PhoneConfig.load(context)?.source()?.find(path(label, key))
 
     /** Server keys waiting to be downloaded or downloading now, for the «…» mark in the list. */
     val pending: MutableSet<String> = Collections.synchronizedSet(HashSet())

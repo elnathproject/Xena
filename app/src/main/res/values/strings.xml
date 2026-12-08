@@ -154,14 +154,12 @@
 
     <!-- Where the music comes from -->
     <string name="tab_remote">Server</string>
-    <string name="tab_downloads">Downloaded</string>
     <string name="tab_phone">Phone</string>
     <string name="start_title">Where is your music?</string>
     <string name="start_remote">On a server (S3 or WebDAV)</string>
     <string name="start_phone">In a folder of this phone</string>
     <string name="choose_folder">Choose the folder on the phone</string>
     <string name="phone_none">No folder of the phone chosen yet: ⋮ menu → Choose the folder on the phone.</string>
-    <string name="downloads_empty">Nothing downloaded yet. In Server, press and hold a track or a folder and choose Download.</string>
     <string name="err_local_access">The folder of the phone can no longer be read: choose it again from the ⋮ menu.</string>
     <string name="err_local_not_found">Not found on the phone: refresh the folder.</string>
 
@@ -173,6 +171,8 @@
     <string name="dl_remove_folder">Remove the downloads of this folder</string>
     <string name="dl_delete">Delete</string>
     <string name="dl_delete_confirm">Delete «%1$s» from the phone?</string>
+    <string name="dl_delete_failed">Could not delete it: refresh the folder and try again.</string>
+    <string name="dl_choose_folder">Downloads are saved in a «Xena» folder inside a folder of the phone (for example Music), where the Phone view shows them and other apps can play them too. Choose that folder.</string>
     <string name="dl_started">Download started: the progress is in the notification.</string>
     <string name="dl_channel">Downloads</string>
     <string name="dl_preparing">Preparing the download…</string>

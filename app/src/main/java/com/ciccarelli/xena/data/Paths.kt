@@ -4,10 +4,9 @@
  */
 package com.ciccarelli.xena.data
 
-/** Where the tracks of a view come from: the server, the tracks downloaded from it, a folder of the phone. */
+/** Where the tracks of a view come from: the server, or a folder of the phone. */
 enum class Where(val tag: String) {
     REMOTE("r"),
-    DOWNLOADS("d"),
     PHONE("p"),
 }
 
@@ -25,18 +24,35 @@ object MediaIds {
     }
 }
 
-/** Paths of the downloaded tracks, relative to the downloads folder of the app. */
+/** Paths of the downloaded tracks, inside the folder of the phone. */
 object LocalPaths {
+    /** Folder of the downloads, inside the folder of the phone chosen in Xena. */
+    const val FOLDER = "Xena"
+
     /** Suffix of a file still being downloaded. */
     const val PART = ".part"
 
+    /** Characters Android's storage replaces in file names (FAT rules). */
+    private const val INVALID = "\"*:<>?\\|/"
+
     /**
-     * «<server>/<key>»: one folder for each server (named after the bucket or the host), then the
-     * same folders as on the server. Empty segments are dropped and «.» or «..» replaced, so a key
-     * can never point outside the downloads folder.
+     * A file or folder name as it is written on the phone: the characters the storage does not
+     * accept become «_», as Android itself would do, and «.» or «..» become «_».
+     */
+    fun segment(name: String): String {
+        if (name == "." || name == "..") return "_"
+        val out = StringBuilder(name.length)
+        for (c in name) out.append(if (c < ' ' || c == '\u007f' || c in INVALID) '_' else c)
+        return out.toString()
+    }
+
+    /**
+     * «Xena/<server>/<key>»: one folder for each server (named after the bucket or the host), then
+     * the same folders as on the server. Empty segments are dropped, so a key can never point
+     * outside the downloads folder.
      */
     fun of(label: String, key: String): String =
-        (listOf(label.replace('/', '_')) + key.split('/'))
+        (listOf(FOLDER, label) + key.split('/'))
             .filter { it.isNotEmpty() }
-            .joinToString("/") { if (it == "." || it == "..") "_" else it }
+            .joinToString("/") { segment(it) }
 }

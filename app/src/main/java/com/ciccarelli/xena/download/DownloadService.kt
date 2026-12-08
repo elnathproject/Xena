@@ -19,6 +19,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.SystemClock
+import android.provider.DocumentsContract
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -27,18 +28,19 @@ import com.ciccarelli.xena.data.ConfigStore
 import com.ciccarelli.xena.data.Library
 import com.ciccarelli.xena.data.LocalPaths
 import com.ciccarelli.xena.source.MusicSource
+import com.ciccarelli.xena.source.PhoneSource
 import com.ciccarelli.xena.ui.MainActivity
-import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.ArrayDeque
 
 /**
- * Downloads tracks and folders of the server in use, one file at a time, with the progress in a
- * notification that can cancel them. A foreground service, so the download goes on with the screen
- * off or with Xena closed. A folder includes its subfolders. Each file is written as «….part» and
- * renamed only when complete, so a broken download never looks like a finished one.
+ * Downloads tracks and folders of the server in use into «<folder of the phone>/Xena/<server>/…»,
+ * one file at a time, with the progress in a notification that can cancel them. A foreground
+ * service, so the download goes on with the screen off or with Xena closed. A folder includes its
+ * subfolders. Each file is written as «….part» and renamed only when complete, so a broken
+ * download never looks like a finished one.
  */
 class DownloadService : Service() {
     private val main = Handler(Looper.getMainLooper())
@@ -86,6 +88,7 @@ class DownloadService : Service() {
     private fun work() {
         val cfg = ConfigStore(this).load()
         val client = runCatching { cfg?.client() }.getOrNull()
+        val phone = Downloads.phone(this)?.also { it.forget() } // the user may have changed files meanwhile
         while (true) {
             val key = synchronized(lock) {
                 val k = if (cancelled) null else queue.pollFirst()
@@ -94,7 +97,8 @@ class DownloadService : Service() {
             } ?: break
             try {
                 if (cfg == null || client == null) throw IOException("no server")
-                if (key.endsWith("/")) expand(client, key) else fetch(cfg.label, client, key)
+                if (phone == null) throw IOException("no folder of the phone")
+                if (key.endsWith("/")) expand(client, key) else fetch(cfg.label, client, phone, key)
             } catch (e: Exception) {
                 if (!cancelled) failed++
             } finally {
@@ -118,16 +122,19 @@ class DownloadService : Service() {
         post(progress(0, 0))
     }
 
-    private fun fetch(label: String, client: MusicSource, key: String) {
+    private fun fetch(label: String, client: MusicSource, phone: PhoneSource, key: String) {
         current = Library.title(key.substringAfterLast('/'))
-        val dest = Downloads.file(this, label, key)
-        if (dest.exists()) {
+        val path = Downloads.path(label, key)
+        if (phone.find(path) != null) {
             done++
             return
         }
         post(progress(0, 0))
-        dest.parentFile?.mkdirs()
-        val part = File(dest.path + LocalPaths.PART)
+        val name = path.substringAfterLast('/')
+        val folder = phone.mkdirs(path.substringBeforeLast('/'))
+        phone.find(path + LocalPaths.PART)?.let { phone.delete(it) } // left by a broken download
+        val part = DocumentsContract.createDocument(contentResolver, phone.uriOf(folder), "application/octet-stream", name + LocalPaths.PART)
+            ?: throw IOException("cannot create the file")
         val p = client.playable(key)
         val conn = URL(p.url).openConnection() as HttpURLConnection
         try {
@@ -138,10 +145,10 @@ class DownloadService : Service() {
             val code = conn.responseCode
             if (code != 200) throw IOException("HTTP $code")
             val length = conn.contentLengthLong
+            var read = 0L
             conn.inputStream.use { input ->
-                part.outputStream().use { out ->
+                (contentResolver.openOutputStream(part, "w") ?: throw IOException("cannot write")).use { out ->
                     val buf = ByteArray(64 * 1024)
-                    var read = 0L
                     var shown = 0L
                     while (true) {
                         if (cancelled) throw IOException("cancelled")
@@ -157,11 +164,13 @@ class DownloadService : Service() {
                     }
                 }
             }
-            if (length > 0 && part.length() != length) throw IOException("incomplete")
-            if (!part.renameTo(dest)) throw IOException("cannot save")
+            if (length > 0 && read != length) throw IOException("incomplete")
+            DocumentsContract.renameDocument(contentResolver, part, name)
+            phone.forget()
             done++
         } catch (e: Exception) {
-            part.delete()
+            runCatching { DocumentsContract.deleteDocument(contentResolver, part) }
+            phone.forget()
             throw e
         } finally {
             conn.disconnect()
