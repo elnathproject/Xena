@@ -51,6 +51,14 @@ def find(rid=None, text=None, timeout=40, scroll=False, exact=False):
     end = time.time() + timeout
     while time.time() < end:
         root = dump()
+        if root is not None and any("isn't responding" in (n.get("text") or "") for n in root.iter("node")):
+            # the emulator's own apps (often the launcher) sometimes hang: let them wait
+            for n in root.iter("node"):
+                if (n.get("text") or "") == "Wait":
+                    x, y = center(n)
+                    sh(f"input tap {x} {y}")
+            time.sleep(1)
+            continue
         if root is not None:
             for n in root.iter("node"):
                 if rid and n.get("resource-id") == f"{PKG}:id/{rid}":
