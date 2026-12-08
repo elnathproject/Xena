@@ -439,7 +439,7 @@ class MainActivity : ComponentActivity() {
         val text = TextView(this).apply {
             text = android.text.Html.fromHtml(
                 "<p>" + getString(R.string.about_version, version) + "</p>" + getString(R.string.about_text),
-                android.text.Html.FROM_HTML_MODE_COMPACT,
+                android.text.Html.FROM_HTML_MODE_LEGACY, // a blank line between paragraphs
             )
             movementMethod = android.text.method.LinkMovementMethod.getInstance()
             setLinkTextColor(getColor(R.color.xena_accent))
