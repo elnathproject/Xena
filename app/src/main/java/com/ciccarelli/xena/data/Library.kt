@@ -47,7 +47,7 @@ object NaturalOrder : Comparator<String> {
 
 /** Content of a folder of the source, already filtered and sorted. */
 object Library {
-    val AUDIO_EXTENSIONS = setOf("mp3", "flac", "m4a", "ogg", "opus", "wav")
+    val AUDIO_EXTENSIONS = setOf("mp3", "flac", "m4a", "aac", "ogg", "opus", "wav")
 
     data class Folder(val prefix: String, val name: String)
     data class Track(val key: String, val name: String, val size: Long)

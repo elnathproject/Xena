@@ -61,6 +61,9 @@ def find(rid=None, text=None, timeout=40, scroll=False):
             sh("input swipe 540 1800 540 900 300")
         time.sleep(1)
     print(adb("logcat", "-d", "-b", "crash", check=False))  # an app crash, if that is the reason
+    print(adb("shell", "uiautomator dump /sdcard/ui.xml", check=False))
+    subprocess.run(["adb", "shell", "screencap -p /sdcard/fail.png"], check=False)
+    subprocess.run(["adb", "pull", "/sdcard/fail.png", "screenshots/fail.png"], check=False)
     raise SystemExit(f"not found: id={rid} text={text}")
 
 
