@@ -147,4 +147,46 @@
     <string name="eq_long_press">tocco lungo: preferiti ★</string>
     <string name="eq_fav_added">Aggiunto ai preferiti: %1$s</string>
     <string name="eq_fav_removed">Tolto dai preferiti: %1$s</string>
+
+    <!-- Da dove viene la musica -->
+    <string name="tab_remote">Server</string>
+    <string name="tab_downloads">Scaricati</string>
+    <string name="tab_phone">Telefono</string>
+    <string name="start_title">Dove si trova la tua musica?</string>
+    <string name="start_remote">Su un server (S3 o WebDAV)</string>
+    <string name="start_phone">In una cartella di questo telefono</string>
+    <string name="choose_folder">Scegli la cartella sul telefono</string>
+    <string name="phone_none">Nessuna cartella del telefono scelta: menu ⋮ → Scegli la cartella sul telefono.</string>
+    <string name="downloads_empty">Ancora niente di scaricato. In Server tieni premuto su un brano o su una cartella e scegli Scarica.</string>
+    <string name="err_local_access">La cartella del telefono non è più leggibile: sceglila di nuovo dal menu ⋮.</string>
+    <string name="err_local_not_found">Non trovato sul telefono: aggiorna la cartella.</string>
+
+    <!-- Download -->
+    <string name="dl_track">Scarica</string>
+    <string name="dl_folder">Scarica la cartella</string>
+    <string name="dl_this_folder">Scarica questa cartella</string>
+    <string name="dl_remove">Elimina il download</string>
+    <string name="dl_remove_folder">Elimina i download di questa cartella</string>
+    <string name="dl_delete">Elimina</string>
+    <string name="dl_delete_confirm">Eliminare «%1$s» dal telefono?</string>
+    <string name="dl_started">Download avviato: l\'avanzamento è nella notifica.</string>
+    <string name="dl_channel">Download</string>
+    <string name="dl_preparing">Preparazione del download…</string>
+    <string name="dl_progress">Download %1$d di %2$d</string>
+    <string name="dl_finished">Download completato</string>
+    <plurals name="dl_done">
+        <item quantity="one">%d brano scaricato.</item>
+        <item quantity="other">%d brani scaricati.</item>
+    </plurals>
+    <string name="dl_done_failed">%1$d scaricati, %2$d non riusciti: riprova più tardi.</string>
+
+    <!-- Altri comandi del lettore -->
+    <string name="more_controls">Altri comandi: tempo, riproduzione casuale, ripetizione</string>
+    <string name="shuffle">Riproduzione casuale</string>
+    <string name="repeat">Ripeti</string>
+    <string name="shuffle_on">Riproduzione casuale attiva</string>
+    <string name="shuffle_off">Riproduzione casuale disattivata</string>
+    <string name="repeat_off">Ripetizione disattivata</string>
+    <string name="repeat_all">Ripeti tutto</string>
+    <string name="repeat_one">Ripeti questo brano</string>
 </resources>

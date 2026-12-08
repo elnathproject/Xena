@@ -37,6 +37,8 @@ fun Context.describe(e: Throwable): String {
         Problem.DAV_NOT_MULTISTATUS -> R.string.err_dav_not_multistatus
         Problem.DAV_HTTPS_ONLY -> R.string.err_dav_https_only
         Problem.DAV_BAD_URL -> R.string.err_dav_bad_url
+        Problem.LOCAL_ACCESS -> R.string.err_local_access
+        Problem.LOCAL_NOT_FOUND -> R.string.err_local_not_found
     }
     return getString(id, *e.args)
 }

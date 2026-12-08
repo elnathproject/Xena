@@ -49,6 +49,8 @@ enum class Problem {
     DAV_NOT_MULTISTATUS,
     DAV_HTTPS_ONLY,
     DAV_BAD_URL,
+    LOCAL_ACCESS,
+    LOCAL_NOT_FOUND,
 }
 
 /** Source error; [message] is only for logs, the UI uses [problem]. */

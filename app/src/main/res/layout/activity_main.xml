@@ -5,7 +5,8 @@
     android:background="@color/xena_bg"
     android:orientation="vertical">
 
-    <!-- Header: breadcrumb chips, folder name, counts, round play button -->
+    <!-- Header: where the music comes from (server, downloads, phone), breadcrumb chips,
+         folder name, counts, round play button -->
     <RelativeLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -25,14 +26,23 @@
             android:src="@drawable/ic_more"
             android:tint="@color/xena_muted" />
 
-        <HorizontalScrollView
-            android:id="@+id/crumbs_scroll"
+        <LinearLayout
+            android:id="@+id/sources"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_alignParentStart="true"
             android:layout_alignParentTop="true"
             android:layout_marginTop="8dp"
             android:layout_toStartOf="@id/menu"
+            android:orientation="horizontal" />
+
+        <HorizontalScrollView
+            android:id="@+id/crumbs_scroll"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_alignParentStart="true"
+            android:layout_below="@id/sources"
+            android:layout_marginTop="12dp"
             android:scrollbars="none">
 
             <LinearLayout
@@ -101,103 +111,177 @@
         android:paddingTop="4dp"
         android:listSelector="@android:color/transparent" />
 
-    <!-- Player: cover art, then title, controls and progress -->
+    <!-- Player: a handle to show more controls, cover art, then title, controls and progress;
+         below, when expanded, time, shuffle and repeat. -->
     <LinearLayout
         android:id="@+id/player_bar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_margin="10dp"
         android:background="@drawable/bg_card"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
+        android:orientation="vertical"
         android:paddingHorizontal="12dp"
-        android:paddingTop="4dp"
         android:paddingBottom="4dp"
         android:visibility="gone">
 
-        <!-- Cover art embedded in the track, hidden when there is none. -->
-        <ImageView
-            android:id="@+id/cover"
-            android:layout_width="64dp"
-            android:layout_height="64dp"
-            android:layout_marginVertical="4dp"
-            android:layout_marginEnd="12dp"
-            android:background="@drawable/bg_cover"
-            android:importantForAccessibility="no"
-            android:scaleType="centerCrop"
-            android:visibility="gone" />
+        <FrameLayout
+            android:id="@+id/expand"
+            android:layout_width="match_parent"
+            android:layout_height="18dp"
+            android:background="?android:attr/selectableItemBackground"
+            android:contentDescription="@string/more_controls">
+
+            <View
+                android:layout_width="36dp"
+                android:layout_height="4dp"
+                android:layout_gravity="center"
+                android:background="@drawable/bg_handle" />
+        </FrameLayout>
 
         <LinearLayout
-            android:layout_width="0dp"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="vertical">
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <!-- Cover art embedded in the track, hidden when there is none. -->
+            <ImageView
+                android:id="@+id/cover"
+                android:layout_width="64dp"
+                android:layout_height="64dp"
+                android:layout_marginBottom="4dp"
+                android:layout_marginEnd="12dp"
+                android:background="@drawable/bg_cover"
+                android:importantForAccessibility="no"
+                android:scaleType="centerCrop"
+                android:visibility="gone" />
 
             <LinearLayout
-                android:layout_width="match_parent"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
+                android:layout_weight="1"
+                android:orientation="vertical">
 
-                <TextView
-                    android:id="@+id/now_playing"
-                    android:layout_width="0dp"
+                <LinearLayout
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:ellipsize="end"
-                    android:singleLine="true"
-                    android:textColor="@color/xena_text"
-                    android:textSize="14sp" />
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
 
-                <Button
-                    android:id="@+id/previous"
-                    style="?android:attr/borderlessButtonStyle"
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
-                    android:contentDescription="@string/previous"
-                    android:padding="0dp"
-                    android:text="⏮"
-                    android:textColor="@color/xena_text"
-                    android:textSize="18sp" />
+                    <!-- Scrolls while the track plays, like the media widget. -->
+                    <TextView
+                        android:id="@+id/now_playing"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:ellipsize="marquee"
+                        android:marqueeRepeatLimit="marquee_forever"
+                        android:singleLine="true"
+                        android:textColor="@color/xena_text"
+                        android:textSize="14sp" />
 
-                <Button
-                    android:id="@+id/play_pause"
-                    style="?android:attr/borderlessButtonStyle"
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
-                    android:contentDescription="@string/play_pause"
-                    android:padding="0dp"
-                    android:text="▶"
-                    android:textColor="@color/xena_accent"
-                    android:textSize="20sp" />
+                    <Button
+                        android:id="@+id/previous"
+                        style="?android:attr/borderlessButtonStyle"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:contentDescription="@string/previous"
+                        android:padding="0dp"
+                        android:text="⏮"
+                        android:textColor="@color/xena_text"
+                        android:textSize="18sp" />
 
-                <Button
-                    android:id="@+id/next"
-                    style="?android:attr/borderlessButtonStyle"
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
-                    android:contentDescription="@string/next"
-                    android:padding="0dp"
-                    android:text="⏭"
-                    android:textColor="@color/xena_text"
-                    android:textSize="18sp" />
+                    <Button
+                        android:id="@+id/play_pause"
+                        style="?android:attr/borderlessButtonStyle"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:contentDescription="@string/play_pause"
+                        android:padding="0dp"
+                        android:text="▶"
+                        android:textColor="@color/xena_accent"
+                        android:textSize="20sp" />
+
+                    <Button
+                        android:id="@+id/next"
+                        style="?android:attr/borderlessButtonStyle"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:contentDescription="@string/next"
+                        android:padding="0dp"
+                        android:text="⏭"
+                        android:textColor="@color/xena_text"
+                        android:textSize="18sp" />
+                </LinearLayout>
+
+                <!-- Draggable bar: 28 dp high for touch, 3 dp line drawn in the middle. -->
+                <SeekBar
+                    android:id="@+id/progress"
+                    android:layout_width="match_parent"
+                    android:layout_height="28dp"
+                    android:layout_marginHorizontal="-6dp"
+                    android:contentDescription="@string/seek"
+                    android:max="1000"
+                    android:maxHeight="3dp"
+                    android:minHeight="3dp"
+                    android:paddingHorizontal="6dp"
+                    android:progressDrawable="@drawable/progress_track"
+                    android:splitTrack="false"
+                    android:thumb="@drawable/seek_thumb"
+                    android:thumbOffset="0dp" />
             </LinearLayout>
+        </LinearLayout>
 
-            <!-- Draggable bar: 28 dp high for touch, 3 dp line drawn in the middle. -->
-            <SeekBar
-                android:id="@+id/progress"
-                android:layout_width="match_parent"
-                android:layout_height="28dp"
-                android:layout_marginHorizontal="-6dp"
-                android:contentDescription="@string/seek"
-                android:max="1000"
-                android:maxHeight="3dp"
-                android:minHeight="3dp"
-                android:paddingHorizontal="6dp"
-                android:progressDrawable="@drawable/progress_track"
-                android:splitTrack="false"
-                android:thumb="@drawable/seek_thumb"
-                android:thumbOffset="0dp" />
+        <LinearLayout
+            android:id="@+id/player_more"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/time_position"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFeatureSettings="tnum"
+                android:textColor="@color/xena_muted"
+                android:textSize="12sp" />
+
+            <Space
+                android:layout_width="0dp"
+                android:layout_height="0dp"
+                android:layout_weight="1" />
+
+            <ImageButton
+                android:id="@+id/shuffle"
+                android:layout_width="52dp"
+                android:layout_height="44dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/shuffle"
+                android:src="@drawable/ic_shuffle" />
+
+            <ImageButton
+                android:id="@+id/repeat"
+                android:layout_width="52dp"
+                android:layout_height="44dp"
+                android:layout_marginStart="16dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/repeat"
+                android:src="@drawable/ic_repeat" />
+
+            <Space
+                android:layout_width="0dp"
+                android:layout_height="0dp"
+                android:layout_weight="1" />
+
+            <TextView
+                android:id="@+id/time_duration"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFeatureSettings="tnum"
+                android:textColor="@color/xena_muted"
+                android:textSize="12sp" />
         </LinearLayout>
     </LinearLayout>
 </LinearLayout>

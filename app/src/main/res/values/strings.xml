@@ -151,4 +151,46 @@
     <string name="eq_long_press">long press: favorites ★</string>
     <string name="eq_fav_added">Added to favorites: %1$s</string>
     <string name="eq_fav_removed">Removed from favorites: %1$s</string>
+
+    <!-- Where the music comes from -->
+    <string name="tab_remote">Server</string>
+    <string name="tab_downloads">Downloaded</string>
+    <string name="tab_phone">Phone</string>
+    <string name="start_title">Where is your music?</string>
+    <string name="start_remote">On a server (S3 or WebDAV)</string>
+    <string name="start_phone">In a folder of this phone</string>
+    <string name="choose_folder">Choose the folder on the phone</string>
+    <string name="phone_none">No folder of the phone chosen yet: ⋮ menu → Choose the folder on the phone.</string>
+    <string name="downloads_empty">Nothing downloaded yet. In Server, press and hold a track or a folder and choose Download.</string>
+    <string name="err_local_access">The folder of the phone can no longer be read: choose it again from the ⋮ menu.</string>
+    <string name="err_local_not_found">Not found on the phone: refresh the folder.</string>
+
+    <!-- Downloads -->
+    <string name="dl_track">Download</string>
+    <string name="dl_folder">Download the folder</string>
+    <string name="dl_this_folder">Download this folder</string>
+    <string name="dl_remove">Remove the download</string>
+    <string name="dl_remove_folder">Remove the downloads of this folder</string>
+    <string name="dl_delete">Delete</string>
+    <string name="dl_delete_confirm">Delete «%1$s» from the phone?</string>
+    <string name="dl_started">Download started: the progress is in the notification.</string>
+    <string name="dl_channel">Downloads</string>
+    <string name="dl_preparing">Preparing the download…</string>
+    <string name="dl_progress">Downloading %1$d of %2$d</string>
+    <string name="dl_finished">Download finished</string>
+    <plurals name="dl_done">
+        <item quantity="one">%d track downloaded.</item>
+        <item quantity="other">%d tracks downloaded.</item>
+    </plurals>
+    <string name="dl_done_failed">%1$d downloaded, %2$d failed: try again later.</string>
+
+    <!-- More player controls -->
+    <string name="more_controls">More controls: time, shuffle, repeat</string>
+    <string name="shuffle">Shuffle</string>
+    <string name="repeat">Repeat</string>
+    <string name="shuffle_on">Shuffle on</string>
+    <string name="shuffle_off">Shuffle off</string>
+    <string name="repeat_off">Repeat off</string>
+    <string name="repeat_all">Repeat all</string>
+    <string name="repeat_one">Repeat this track</string>
 </resources>

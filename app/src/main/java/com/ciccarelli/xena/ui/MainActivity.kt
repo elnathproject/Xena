@@ -5,6 +5,7 @@
 package com.ciccarelli.xena.ui
 
 import android.Manifest
+import android.app.AlertDialog
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -18,6 +19,7 @@ import android.view.ViewGroup
 import android.widget.BaseAdapter
 import android.widget.Button
 import android.widget.HorizontalScrollView
+import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ListView
@@ -27,6 +29,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -38,19 +41,30 @@ import androidx.media3.session.SessionToken
 import com.ciccarelli.xena.R
 import com.ciccarelli.xena.data.ConfigStore
 import com.ciccarelli.xena.data.Library
+import com.ciccarelli.xena.data.MediaIds
+import com.ciccarelli.xena.data.Where
+import com.ciccarelli.xena.download.DownloadService
+import com.ciccarelli.xena.download.Downloads
 import com.ciccarelli.xena.eq.EqStore
 import com.ciccarelli.xena.playback.PlaybackService
+import com.ciccarelli.xena.source.DownloadsConfig
+import com.ciccarelli.xena.source.PhoneConfig
 import com.ciccarelli.xena.source.SourceConfig
 import com.google.common.util.concurrent.ListenableFuture
+import java.io.File
 import java.io.IOException
+import java.util.Locale
 import java.util.concurrent.Executors
 
 /**
- * Folder browsing of the source (S3 bucket or WebDAV server) and player controls (dark interface «B»):
- * tappable breadcrumb chips, large folder name, round play button, numbered tracks,
- * player at the bottom with a draggable progress bar.
+ * Folder browsing and player controls (dark interface «B»). At the top, where the music comes from:
+ * the server (S3 bucket or WebDAV), the tracks downloaded from it, or a folder of the phone; then
+ * tappable breadcrumb chips, large folder name, round play button, numbered tracks, and the player
+ * at the bottom with a draggable progress bar, which expands to show time, shuffle and repeat.
+ * Press and hold a track or a folder of the server to download it.
  */
 class MainActivity : ComponentActivity() {
+    private lateinit var sources: LinearLayout
     private lateinit var crumbs: LinearLayout
     private lateinit var crumbsScroll: HorizontalScrollView
     private lateinit var titleView: TextView
@@ -64,18 +78,37 @@ class MainActivity : ComponentActivity() {
     private var coverHash: Int? = null // artwork currently shown, to decode it only when it changes
     private lateinit var playPause: Button
     private lateinit var progress: SeekBar
+    private lateinit var playerMore: View
+    private lateinit var timePosition: TextView
+    private lateinit var timeDuration: TextView
+    private lateinit var shuffle: ImageButton
+    private lateinit var repeat: ImageButton
+    private var expanded = false
 
     /** True while a finger drags the bar: the automatic update does not move it. */
     private var seeking = false
 
     private val io = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
+    private var where = Where.REMOTE
     private var config: SourceConfig? = null
     private var prefix = ""
     private var content = Library.Content(emptyList(), emptyList(), 0)
+
+    /** Server view: names of the tracks of this folder already downloaded (✓). */
+    private var local: Set<String> = emptySet()
     private var loadId = 0
-    private var settingsOpened = false
     private val adapter = EntryAdapter()
+    private val tabs = mutableMapOf<Where, TextView>()
+
+    private val pickFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            PhoneConfig.save(this, uri)
+            switchTo(Where.PHONE)
+        }
+    }
+
+    private val downloadsChanged: () -> Unit = { main.post { refreshLocal() } }
 
     private companion object {
         /** «Parent folder» row at the top of the list. */
@@ -97,6 +130,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         if (savedInstanceState == null) syncAutoEq()
+        sources = findViewById(R.id.sources)
         crumbs = findViewById(R.id.crumbs)
         crumbsScroll = findViewById(R.id.crumbs_scroll)
         titleView = findViewById(R.id.title)
@@ -110,7 +144,28 @@ class MainActivity : ComponentActivity() {
         cover.clipToOutline = true // rounded corners from bg_cover
         playPause = findViewById(R.id.play_pause)
         progress = findViewById(R.id.progress)
-        prefix = savedInstanceState?.getString("prefix") ?: ""
+        playerMore = findViewById(R.id.player_more)
+        timePosition = findViewById(R.id.time_position)
+        timeDuration = findViewById(R.id.time_duration)
+        shuffle = findViewById(R.id.shuffle)
+        repeat = findViewById(R.id.repeat)
+        where = uiPrefs.getString("where", null)?.let { w -> Where.values().firstOrNull { it.name == w } } ?: Where.REMOTE
+        expanded = uiPrefs.getBoolean("expanded", false)
+
+        for (w in Where.values()) {
+            val chip = layoutInflater.inflate(R.layout.chip, sources, false) as TextView
+            chip.text = getString(
+                when (w) {
+                    Where.REMOTE -> R.string.tab_remote
+                    Where.DOWNLOADS -> R.string.tab_downloads
+                    Where.PHONE -> R.string.tab_phone
+                },
+            )
+            chip.setOnClickListener { onTab(w) }
+            sources.addView(chip)
+            tabs[w] = chip
+        }
+        updateTabs()
 
         listView.adapter = adapter
         listView.setOnItemClickListener { _, _, position, _ ->
@@ -120,12 +175,42 @@ class MainActivity : ComponentActivity() {
                 is Library.Track -> playFrom(content.tracks.indexOf(item))
             }
         }
-        // tapping the track title opens the folder it is playing from
+        listView.setOnItemLongClickListener { _, view, position, _ -> itemMenu(view, adapter.getItem(position)) }
+        // tapping the track title opens the folder it is playing from, in its own view
         nowPlaying.setOnClickListener {
-            val key = controller?.currentMediaItem?.mediaId ?: return@setOnClickListener
+            val id = controller?.currentMediaItem?.mediaId ?: return@setOnClickListener
+            val (w, key) = MediaIds.parse(id) ?: return@setOnClickListener
             val folder = Library.parent(key)
-            val root = config?.root ?: ""
-            if (folder.startsWith(root) && folder != prefix) open(folder)
+            if (w != where) {
+                switchTo(w, folder)
+            } else {
+                val root = config?.root ?: return@setOnClickListener
+                if (folder.startsWith(root) && folder != prefix) open(folder)
+            }
+        }
+        // the handle, the cover art or the card itself show or hide time, shuffle and repeat
+        val toggle = View.OnClickListener { setExpanded(!expanded) }
+        findViewById<View>(R.id.expand).setOnClickListener(toggle)
+        cover.setOnClickListener(toggle)
+        playerBar.setOnClickListener(toggle)
+        shuffle.setOnClickListener {
+            val c = controller ?: return@setOnClickListener
+            c.shuffleModeEnabled = !c.shuffleModeEnabled
+            Toast.makeText(this, if (c.shuffleModeEnabled) R.string.shuffle_on else R.string.shuffle_off, Toast.LENGTH_SHORT).show()
+        }
+        repeat.setOnClickListener {
+            val c = controller ?: return@setOnClickListener
+            c.repeatMode = when (c.repeatMode) {
+                Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+                Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+                else -> Player.REPEAT_MODE_OFF
+            }
+            val text = when (c.repeatMode) {
+                Player.REPEAT_MODE_ALL -> R.string.repeat_all
+                Player.REPEAT_MODE_ONE -> R.string.repeat_one
+                else -> R.string.repeat_off
+            }
+            Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
         }
         progress.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(bar: SeekBar, value: Int, fromUser: Boolean) {}
@@ -155,43 +240,31 @@ class MainActivity : ComponentActivity() {
         findViewById<View>(R.id.menu).setOnClickListener { showMenu(it) }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                val root = config?.root ?: ""
                 if (canGoUp()) open(Library.parent(prefix)) else finish()
             }
         })
-    }
-
-    override fun onSaveInstanceState(outState: Bundle) {
-        super.onSaveInstanceState(outState)
-        outState.putString("prefix", prefix)
+        // first start with nothing set up: ask where the music is
+        if (savedInstanceState == null && !uiPrefs.contains("where") && ConfigStore(this).load() == null) askWhere()
     }
 
     override fun onStart() {
         super.onStart()
-        val cfg = ConfigStore(this).load()
-        if (cfg == null) {
-            showHeader(null, "")
-            showStatus(getString(R.string.no_settings))
-            if (!settingsOpened) {
-                settingsOpened = true // only on first start: going back does not reopen it in a loop
-                startActivity(Intent(this, SettingsActivity::class.java))
-            }
-            return
+        Downloads.listeners += downloadsChanged
+        val cfg = configFor(where)
+        if (cfg != config) {
+            // settings changed, or first start: reopen the last folder opened in this view
+            config = cfg
+            prefix = cfg?.let { lastPrefix(it) } ?: ""
+            load()
+        } else if (content.folders.isEmpty() && content.tracks.isEmpty()) {
+            load()
         }
-        val changed = cfg != config
-        config = cfg
-        if (changed && prefix.isEmpty()) {
-            // reopen the last folder opened with this source, if it is still inside the starting folder
-            val last = uiPrefs.getString("lastPrefix", null)
-            if (last != null && uiPrefs.getString("lastSource", null) == cfg.id) prefix = last
-        }
-        if (changed && !prefix.startsWith(cfg.root)) prefix = cfg.root
-        if (changed || content.folders.isEmpty() && content.tracks.isEmpty()) load()
         connectController()
         main.post(tick)
     }
 
     override fun onStop() {
+        Downloads.listeners -= downloadsChanged
         main.removeCallbacks(tick)
         controllerFuture?.let { MediaController.releaseFuture(it) }
         controllerFuture = null
@@ -224,9 +297,15 @@ class MainActivity : ComponentActivity() {
     private fun showMenu(anchor: View) {
         PopupMenu(this, anchor).apply {
             menuInflater.inflate(R.menu.main, menu)
+            menu.findItem(R.id.action_download_folder).isVisible =
+                where == Where.REMOTE && (content.tracks.isNotEmpty() || content.folders.isNotEmpty())
+            menu.findItem(R.id.action_choose_folder).isVisible = where == Where.PHONE
             setOnMenuItemClickListener {
                 when (it.itemId) {
                     R.id.action_refresh -> load()
+                    R.id.action_download_folder ->
+                        download(content.tracks.map { t -> t.key } + content.folders.map { f -> f.prefix })
+                    R.id.action_choose_folder -> chooseFolder()
                     R.id.action_eq -> EqDialog(this@MainActivity).show()
                     R.id.action_settings -> startActivity(Intent(this@MainActivity, SettingsActivity::class.java))
                 }
@@ -236,10 +315,148 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** «Where is your music?» on the first start: the server settings, or a folder of the phone. */
+    private fun askWhere() {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.start_title)
+            .setItems(arrayOf(getString(R.string.start_remote), getString(R.string.start_phone))) { _, which ->
+                if (which == 0) {
+                    switchTo(Where.REMOTE)
+                    startActivity(Intent(this, SettingsActivity::class.java))
+                } else {
+                    switchTo(Where.PHONE)
+                }
+            }
+            .show()
+    }
+
+    private fun configFor(w: Where): SourceConfig? = when (w) {
+        Where.REMOTE -> ConfigStore(this).load()
+        Where.DOWNLOADS -> DownloadsConfig(Downloads.root(this), getString(R.string.tab_downloads))
+        Where.PHONE -> PhoneConfig.load(this)
+    }
+
+    private fun onTab(w: Where) {
+        if (w != where) {
+            switchTo(w)
+        } else if (config == null) {
+            if (w == Where.PHONE) chooseFolder() else if (w == Where.REMOTE) startActivity(Intent(this, SettingsActivity::class.java))
+        }
+    }
+
+    /** Shows another view, in [folder] or in the last folder opened there. */
+    private fun switchTo(w: Where, folder: String? = null) {
+        where = w
+        uiPrefs.edit().putString("where", w.name).apply()
+        updateTabs()
+        val cfg = configFor(w)
+        config = cfg
+        prefix = when {
+            cfg == null -> ""
+            folder != null && folder.startsWith(cfg.root) -> folder.also { rememberPrefix(cfg, it) }
+            else -> lastPrefix(cfg)
+        }
+        load()
+        if (cfg == null && w == Where.PHONE) chooseFolder()
+    }
+
+    private fun updateTabs() {
+        for ((w, chip) in tabs) {
+            val on = w == where
+            chip.background = getDrawable(if (on) R.drawable.bg_chip_selected else R.drawable.bg_chip)
+            chip.setTextColor(getColor(if (on) R.color.xena_bg else R.color.xena_chip_text))
+        }
+    }
+
+    private fun chooseFolder() {
+        try {
+            pickFolder.launch(null)
+        } catch (e: android.content.ActivityNotFoundException) {
+            Toast.makeText(this, R.string.err_generic, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /** The last folder opened in a view, if it is still inside its starting folder. */
+    private fun lastPrefix(cfg: SourceConfig): String {
+        val saved = uiPrefs.getString("last:${cfg.id}", null)
+            ?: uiPrefs.getString("lastPrefix", null)?.takeIf { uiPrefs.getString("lastSource", null) == cfg.id } // ≤ 0.5
+        return saved?.takeIf { it.startsWith(cfg.root) } ?: cfg.root
+    }
+
+    private fun rememberPrefix(cfg: SourceConfig, p: String) {
+        uiPrefs.edit().putString("last:${cfg.id}", p).apply()
+    }
+
     private fun open(newPrefix: String) {
         prefix = newPrefix
-        config?.let { uiPrefs.edit().putString("lastPrefix", newPrefix).putString("lastSource", it.id).apply() }
+        config?.let { rememberPrefix(it, newPrefix) }
         load()
+    }
+
+    /** Menu of a row: download, or remove the download, of a track or a folder. */
+    private fun itemMenu(anchor: View, item: Any): Boolean {
+        val cfg = config ?: return false
+        val actions = mutableListOf<Pair<String, () -> Unit>>()
+        val root = Downloads.root(this)
+        when (where) {
+            Where.REMOTE -> when (item) {
+                is Library.Track -> if (item.name in local) {
+                    actions += getString(R.string.dl_remove) to { removeDownload(Downloads.file(this, cfg.label, item.key), Library.title(item.name)) }
+                } else {
+                    actions += getString(R.string.dl_track) to { download(listOf(item.key)) }
+                }
+                is Library.Folder -> {
+                    actions += getString(R.string.dl_folder) to { download(listOf(item.prefix)) }
+                    val dir = Downloads.file(this, cfg.label, item.prefix)
+                    if (dir.isDirectory) actions += getString(R.string.dl_remove_folder) to { removeDownload(dir, item.name) }
+                }
+            }
+            Where.DOWNLOADS -> when (item) {
+                is Library.Track -> actions += getString(R.string.dl_remove) to { removeDownload(File(root, item.key), Library.title(item.name)) }
+                is Library.Folder -> actions += getString(R.string.dl_remove_folder) to { removeDownload(File(root, item.prefix), item.name) }
+            }
+            Where.PHONE -> Unit
+        }
+        if (actions.isEmpty()) return false
+        PopupMenu(this, anchor).apply {
+            actions.forEachIndexed { i, (title, _) -> menu.add(0, i, i, title) }
+            setOnMenuItemClickListener {
+                actions[it.itemId].second()
+                true
+            }
+            show()
+        }
+        return true
+    }
+
+    /** Keys of tracks, or prefixes of folders, of the server. */
+    private fun download(keys: List<String>) {
+        if (keys.isEmpty()) return
+        askNotificationPermission()
+        Downloads.pending += keys.filterNot { it.endsWith("/") }
+        DownloadService.enqueue(this, keys)
+        Toast.makeText(this, R.string.dl_started, Toast.LENGTH_SHORT).show()
+        adapter.notifyDataSetChanged()
+    }
+
+    private fun removeDownload(f: File, name: String) {
+        AlertDialog.Builder(this)
+            .setMessage(getString(R.string.dl_delete_confirm, name))
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.dl_delete) { _, _ ->
+                io.execute {
+                    Downloads.delete(this, f)
+                    runOnUiThread { if (where == Where.DOWNLOADS) load() }
+                }
+            }
+            .show()
+    }
+
+    /** Server view: the ✓ and «…» marks after a download or a deletion. */
+    private fun refreshLocal() {
+        val cfg = config
+        if (where == Where.REMOTE && cfg != null) local = Downloads.names(this, cfg.label, prefix)
+        adapter.notifyDataSetChanged()
     }
 
     private val uiPrefs by lazy { getSharedPreferences("xena_ui", MODE_PRIVATE) }
@@ -248,22 +465,34 @@ class MainActivity : ComponentActivity() {
     private fun canGoUp() = prefix.length > (config?.root ?: "").length
 
     private fun load() {
-        val cfg = config ?: return
+        val cfg = config
         val id = ++loadId
         val current = prefix
+        val w = where
         showHeader(cfg, current)
         subtitleView.text = ""
-        showStatus(getString(R.string.loading))
         playFolder.isEnabled = false
         content = Library.Content(emptyList(), emptyList(), 0)
+        local = emptySet()
         adapter.notifyDataSetChanged()
+        if (cfg == null) {
+            showStatus(getString(if (w == Where.PHONE) R.string.phone_none else R.string.no_settings))
+            return
+        }
+        showStatus(getString(R.string.loading))
         io.execute {
             val result = try {
                 Result.success(Library.content(current, cfg.client().list(current)))
-            } catch (e: IOException) {
+            } catch (e: Exception) {
                 Result.failure(e)
             }
-            runOnUiThread { if (id == loadId) show(result) }
+            val names = if (w == Where.REMOTE) Downloads.names(this, cfg.label, current) else emptySet()
+            runOnUiThread {
+                if (id == loadId) {
+                    local = names
+                    show(result)
+                }
+            }
         }
     }
 
@@ -317,6 +546,8 @@ class MainActivity : ComponentActivity() {
         ).joinToString(" · ")
         showStatus(
             when {
+                where == Where.DOWNLOADS && prefix.isEmpty() && content.folders.isEmpty() && content.tracks.isEmpty() ->
+                    getString(R.string.downloads_empty)
                 content.folders.isEmpty() && content.tracks.isEmpty() && content.otherFiles > 0 ->
                     getString(R.string.no_tracks)
                 content.folders.isEmpty() && content.tracks.isEmpty() -> getString(R.string.empty_folder)
@@ -338,7 +569,7 @@ class MainActivity : ComponentActivity() {
         val album = Library.folderName(prefix).ifEmpty { config?.label.orEmpty() }
         val items = content.tracks.map {
             MediaItem.Builder()
-                .setMediaId(it.key)
+                .setMediaId(MediaIds.of(where, it.key))
                 .setMediaMetadata(
                     MediaMetadata.Builder().setTitle(Library.title(it.name)).setAlbumTitle(album).build(),
                 )
@@ -383,10 +614,34 @@ class MainActivity : ComponentActivity() {
             return
         }
         playerBar.visibility = View.VISIBLE
-        nowPlaying.text = c.mediaMetadata.title ?: ""
+        val title = c.mediaMetadata.title?.toString().orEmpty()
+        if (nowPlaying.text.toString() != title) nowPlaying.text = title // a new text restarts the scrolling
+        nowPlaying.isSelected = c.isPlaying // a long title scrolls while the track plays
         showCover(c.mediaMetadata.artworkData)
         playPause.text = if (c.isPlaying) "⏸" else "▶"
+        playerMore.visibility = if (expanded) View.VISIBLE else View.GONE
+        val accent = getColor(R.color.xena_accent)
+        val muted = getColor(R.color.xena_muted)
+        shuffle.setColorFilter(if (c.shuffleModeEnabled) accent else muted)
+        repeat.setImageResource(if (c.repeatMode == Player.REPEAT_MODE_ONE) R.drawable.ic_repeat_one else R.drawable.ic_repeat)
+        repeat.setColorFilter(if (c.repeatMode == Player.REPEAT_MODE_OFF) muted else accent)
         updateProgress()
+    }
+
+    private fun setExpanded(value: Boolean) {
+        expanded = value
+        uiPrefs.edit().putBoolean("expanded", value).apply()
+        updateBar()
+    }
+
+    /** «3:07», or «1:02:45» past the hour. */
+    private fun time(ms: Long): String {
+        val s = (ms / 1000).coerceAtLeast(0)
+        return if (s >= 3600) {
+            String.format(Locale.ROOT, "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60)
+        } else {
+            String.format(Locale.ROOT, "%d:%02d", s / 60, s % 60)
+        }
     }
 
     /** Shows the cover art embedded in the track (the same one the media widget shows). */
@@ -417,6 +672,10 @@ class MainActivity : ComponentActivity() {
         val known = d != C.TIME_UNSET && d > 0
         // draggable only when the duration is known and the track allows seeking
         progress.isEnabled = known && c.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)
+        if (expanded) {
+            timePosition.text = time(if (seeking && known) d * progress.progress / 1000 else c.currentPosition)
+            timeDuration.text = if (known) time(d) else ""
+        }
         if (seeking) return
         progress.progress = if (known) (c.currentPosition * 1000 / d).toInt().coerceIn(0, 1000) else 0
     }
@@ -485,12 +744,18 @@ class MainActivity : ComponentActivity() {
                     v.background = null
                 }
                 is Library.Track -> {
-                    val playing = controller?.currentMediaItem?.mediaId == item.key
+                    val playing = controller?.currentMediaItem?.mediaId == MediaIds.of(where, item.key)
                     marker.text = if (playing) "♪" else (content.tracks.indexOf(item) + 1).toString()
                     marker.setTextColor(if (playing) accent else faint)
                     name.text = Library.title(item.name)
                     name.setTextColor(if (playing) getColor(R.color.xena_accent_light) else text)
-                    format.text = item.name.substringAfterLast('.', "").uppercase()
+                    val ext = item.name.substringAfterLast('.', "").uppercase()
+                    format.text = when {
+                        where != Where.REMOTE -> ext
+                        item.name in local -> "✓ $ext" // downloaded: plays without network
+                        item.key in Downloads.pending -> "… $ext"
+                        else -> ext
+                    }
                     v.background = if (playing) getDrawable(R.drawable.bg_selected) else null
                 }
             }
