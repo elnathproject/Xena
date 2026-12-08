@@ -118,8 +118,9 @@ def main():
     sh(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS")
     demo_status_bar()
 
-    # first start: no settings yet, so the app opens them
+    # first start: nothing set up yet, so the app asks where the music is
     sh(f"am start -W -n {PKG}/.ui.MainActivity")
+    tap(text="On a server (S3 or WebDAV)")
     tap(rid="type_webdav")
     type_into("dav_url", EXAMPLE_URL)
     type_into("dav_user", "demo")

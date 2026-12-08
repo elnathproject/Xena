@@ -1,6 +1,6 @@
 # Xena
 
-An Android music player that streams a personal music collection straight from an S3-compatible bucket or a WebDAV server (Nextcloud, ownCloud, a NAS, `rclone serve webdav`…), with no server of its own in between. Browse the folders and play a whole folder from start to finish, also with the screen off.
+An Android music player that streams a personal music collection straight from an S3-compatible bucket or a WebDAV server (Nextcloud, ownCloud, a NAS, `rclone serve webdav`…), with no server of its own in between. Browse the folders and play a whole folder from start to finish, also with the screen off. Tracks and folders of the server can be downloaded to listen without network, and Xena plays a music folder of the phone as well.
 
 **Headphone correction built in.** Pick your headphones or earphones from about 9000 models and Xena equalizes everything it plays according to the measured response of that model, towards AutoEq's reference target curve. Keep your own headphones as favorites and switch between them with one tap, even offline. The profiles come from [AutoEq](https://github.com/jaakkopasanen/AutoEq) ([autoeq.app](https://autoeq.app/)) by Jaakko Pasanen: an open project that has collected and processed measurements from many independent reviewers (oratory1990, crinacle, Rtings, Innerfidelity and others) and turned them into ready-to-use corrections for thousands of headphones. Xena only reads its published results; all the measuring and fitting work is AutoEq's and its contributors'. See [Headphone correction](#headphone-correction) below.
 
@@ -23,15 +23,17 @@ There was no free and open-source Android music player that talks to S3 directly
 
 The albums are invented: tones with generated cover art, served by a local WebDAV test server. The images are made by the manual workflow `screenshots.yml` on an Android emulator (`tools/screenshots/`).
 
-## Features (version 0.5.0)
+## Features (version 0.6.0)
 
 - **Two kinds of source,** chosen at the top of the settings; both stay saved and switching back and forth needs no retyping:
   - **S3:** endpoint, region, bucket, starting folder, access key and secret key. The bucket can be picked from a drop-down list fetched from the server (`ListBuckets`, run automatically after an import) or typed in by hand when the keys are not allowed to list buckets.
   - **WebDAV:** address of the WebDAV folder (HTTPS only), user name, password and starting folder. For Nextcloud the address is `https://<server>/remote.php/dav/files/<user>/`.
 - **Import from `rclone.conf`:** sections with `type = s3` or `type = webdav` (the WebDAV password, which rclone stores obscured, is decoded). After an import the app offers to delete the file, which holds the credentials almost in clear text. A button tests the connection.
+- **Three places for the music,** at the top of the screen: **Server** (the S3 bucket or WebDAV server), **Downloaded** (the tracks downloaded from it, also without network) and **Phone** (a folder of the phone or of the SD card, chosen with the system picker). On the first start Xena asks where the music is; then it remembers the last view and the last folder of each.
 - **Folder browsing:** tap a folder to open it; go up with the «Parent folder» row at the top of the list, the back button or the breadcrumb chips. The app reopens the last folder you visited. Tapping the title in the player opens the folder of the track that is playing. Names are sorted naturally (`2 - …` before `10 - …`), ignoring case and accents. Only mp3, flac, m4a, ogg, opus and wav files are listed; hidden files and macOS `._*` files are skipped.
 - **Play this folder:** all the tracks of the folder in order; tapping a track starts from it and carries on with the following ones.
-- **Player bar** at the bottom of the screen with the cover art embedded in the track (when there is one), previous, play/pause, next and a progress bar that can be dragged to move within the track.
+- **Player bar** at the bottom of the screen with the cover art embedded in the track (when there is one), previous, play/pause, next and a progress bar that can be dragged to move within the track. A long title scrolls while the track plays, as in the media widget. Tapping the handle at the top of the bar (or the cover art) shows more controls: elapsed and total time, **shuffle** and **repeat** (all the tracks, or this track only); they stay set at the next start.
+- **Downloads:** press and hold a track or a folder of the server → **Download** (a folder includes its subfolders; the ⋮ menu also has **Download this folder**). The progress is in a notification, which can cancel it, and the download goes on with Xena closed. Downloaded tracks are marked ✓ and always play from the phone, without network, also in the Server view. Press and hold again to remove a download.
 - **Background playback** with controls in the notification and on the lock screen; playback pauses when headphones are unplugged. Removing Xena from the recent apps stops playback and closes it; when paused, swiping away the notification (or the media control in the quick settings) closes it too.
 - **Headphone correction** from AutoEq: see [Headphone correction](#headphone-correction).
 
@@ -52,7 +54,9 @@ AutoEq covers headphones and earphones only, not loudspeakers.
 
 ## How it works
 
-- **Sources:** both kinds sit behind one small interface (`source/Source.kt`): list a folder, give the address of a track. Keys are always relative to the root of the source, so browsing, sorting and playback do not depend on the protocol.
+- **Sources:** all of them sit behind one small interface (`source/Source.kt`): list a folder, give the address of a track. Keys are always relative to the root of the source, so browsing, sorting and playback do not depend on the protocol. Each queued track carries where it comes from (`r:`, `d:` or `p:` before the key, `data/Paths.kt`), and the playback service builds its address only when it opens it.
+- **Downloads:** in the app's own storage (`files/downloads/<bucket or host>/<same folders as on the server>`), so no storage permission is needed; they are deleted with the app. A foreground service (`download/DownloadService.kt`) downloads one file at a time, writing `….part` and renaming it only when complete. A server track with a local copy plays from the local file. Keys are sanitised (`.` and `..` segments replaced), so a listing can never write outside the downloads folder.
+- **Phone folder:** the Storage Access Framework (`source/Local.kt`): Xena gets read access to the chosen folder only, kept across restarts, and asks for no permission over the other files of the phone.
 - **S3 listing:** `ListObjectsV2` with `delimiter=/`, following the pagination past 1000 items.
 - **S3 tracks:** presigned URLs (SigV4, `UNSIGNED-PAYLOAD`) created when each track is opened, by a Media3 `ResolvingDataSource`. A signature is valid for one hour, so it is always fresh, even during long listening sessions and on every seek.
 - **WebDAV listing:** `PROPFIND` with `Depth: 1` (`webdav/WebDav.kt`), sent with OkHttp because Android's `HttpURLConnection` does not allow that method. Only the last segment of each `href` is used, so full URLs, absolute paths and relative paths all work; tested with responses in the style of Nextcloud, Apache and rclone.
@@ -61,7 +65,7 @@ AutoEq covers headphones and earphones only, not loudspeakers.
 - **Addressing:** path style (`https://endpoint/bucket/key`) by default, virtual-host style as an option. Keys are encoded segment by segment in UTF-8, so names with spaces, accents and apostrophes work.
 - **Credentials:** the S3 keys and the WebDAV password are encrypted with AES-GCM and a key kept in the Android Keystore (`data/ConfigStore.kt`). They never appear in logs, error messages or `toString()`. Android backup is disabled.
 - **Headphone correction:** the list of models is AutoEq's `results/INDEX.md`, saved on the phone and checked at every start with a conditional request (`If-None-Match`): when it has not changed GitHub answers 304 and nothing is downloaded. The chosen profile (`… ParametricEQ.txt`) is saved whole, so the correction works offline. The filters are the biquads of the «Audio EQ Cookbook» (peaking and shelves with Q, as in AutoEq), applied per channel by a Media3 audio processor (`eq/EqProcessor.kt`) on the 16-bit PCM between the decoder and the output, recomputed for the sample rate of each track; the unit tests check their response.
-- **Network and privacy:** the app contacts the configured server and, for the headphone correction, `raw.githubusercontent.com` (the AutoEq list at every start, a profile when one is chosen), always over HTTPS. No analytics, ads or other third-party services.
+- **Network and privacy:** the app contacts the configured server (to browse, play and download) and, for the headphone correction, `raw.githubusercontent.com` (the AutoEq list at every start, a profile when one is chosen), always over HTTPS. No analytics, ads or other third-party services.
 - **Dependencies:** AndroidX Media3 (ExoPlayer, MediaSession), AndroidX Core and Activity, OkHttp, all Apache-2.0. Headphone profiles from AutoEq by Jaakko Pasanen (MIT), downloaded at run time and not included in the app; the measurements come from the sources named next to each model.
 
 Requires Android 8.0 (API 26) or later.
