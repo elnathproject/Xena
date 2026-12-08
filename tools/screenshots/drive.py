@@ -168,9 +168,10 @@ def main():
     find(text="✓", timeout=60)
     shot(out, "6-downloaded-mark.png")
     tap(text="Downloaded")
-    find(text=ALBUM)
+    tap(text="cloud.example.com")  # one folder for each server
     tap(text=ALBUM)
-    find(text="01 - ")
+    tap(text="01 - ")  # plays from the phone
+    time.sleep(6)
     shot(out, "7-downloads-view.png")
 
 
