@@ -500,6 +500,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val uiPrefs by lazy { getSharedPreferences("xena_ui", MODE_PRIVATE) }
+
+    /** Going up stops at the starting folder chosen in the settings. */
+    private fun canGoUp() = prefix.length > (config?.root ?: "").length
+
     private fun load() {
         val cfg = config
         val id = ++loadId
