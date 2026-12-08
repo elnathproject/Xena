@@ -7,6 +7,7 @@ package com.ciccarelli.xena.ui
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.AlertDialog
+import android.graphics.Color
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -58,7 +59,8 @@ class QueueDialog(private val activity: Activity, private val player: Player) {
         val layout = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             addView(hint)
-            addView(list, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, activity.resources.displayMetrics.heightPixels * 3 / 5))
+            // as tall as the tracks; the dialog keeps a long queue within the screen, scrolling
+            addView(list, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
         dialog = AlertDialog.Builder(activity)
             .setTitle(R.string.queue)
@@ -68,6 +70,7 @@ class QueueDialog(private val activity: Activity, private val player: Player) {
         dialog.setOnDismissListener { player.removeListener(listener) }
         player.addListener(listener)
         refresh()
+        dialog.window?.setBackgroundDrawableResource(R.drawable.bg_card)
         dialog.show()
         val current = rows.indexOf(player.currentMediaItemIndex)
         if (current > 2) (list.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(current - 2, 0)
@@ -180,7 +183,7 @@ class QueueDialog(private val activity: Activity, private val player: Player) {
             h.album.text = album
             h.album.visibility = if (album.isEmpty()) View.GONE else View.VISIBLE
             h.handle.visibility = if (player.shuffleModeEnabled) View.INVISIBLE else View.VISIBLE
-            h.itemView.setBackgroundColor(activity.getColor(if (playing) R.color.xena_selected else R.color.xena_surface))
+            h.itemView.setBackgroundColor(if (playing) activity.getColor(R.color.xena_selected) else Color.TRANSPARENT)
         }
     }
 
