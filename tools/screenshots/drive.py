@@ -152,8 +152,12 @@ def main():
     sh("cmd statusbar collapse")
     time.sleep(2)
 
-    # checks of 0.6.0, not used in the README: more controls, a download, the Downloaded view
-    tap(rid="expand")
+    # checks of 0.6.0, not used in the README: more controls, a download, the Downloaded view.
+    # While the progress bar moves uiautomator cannot read the screen: pause first, by position
+    # (pixel_6, 1080 × 2400: play/pause, then the handle of the player bar).
+    sh("input tap 833 2165")
+    time.sleep(2)
+    sh("input tap 540 2076")
     find(rid="shuffle")
     tap(rid="repeat")
     time.sleep(2)
