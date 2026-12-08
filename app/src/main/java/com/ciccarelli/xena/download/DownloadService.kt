@@ -36,7 +36,7 @@ import java.net.URL
 import java.util.ArrayDeque
 
 /**
- * Downloads tracks and folders of the server in use into «<folder of the phone>/Xena/<server>/…»,
+ * Downloads tracks and folders of the server in use into «<downloads folder>/Xena/<server>/…»,
  * one file at a time, with the progress in a notification that can cancel them. A foreground
  * service, so the download goes on with the screen off or with Xena closed. A folder includes its
  * subfolders. Each file is written as «….part» and renamed only when complete, so a broken
@@ -88,7 +88,7 @@ class DownloadService : Service() {
     private fun work() {
         val cfg = ConfigStore(this).load()
         val client = runCatching { cfg?.client() }.getOrNull()
-        val phone = Downloads.phone(this)?.also { it.forget() } // the user may have changed files meanwhile
+        val phone = Downloads.writable(this)?.also { it.forget() } // the user may have changed files meanwhile
         while (true) {
             val key = synchronized(lock) {
                 val k = if (cancelled) null else queue.pollFirst()

@@ -158,8 +158,8 @@
     <string name="start_title">Where is your music?</string>
     <string name="start_remote">On a server (S3 or WebDAV)</string>
     <string name="start_phone">In a folder of this phone</string>
-    <string name="choose_folder">Choose the folder on the phone</string>
-    <string name="phone_none">No folder of the phone chosen yet: ⋮ menu → Choose the folder on the phone.</string>
+    <string name="choose_folder">Choose the folder</string>
+    <string name="phone_none">No folder of the phone chosen yet: tap Phone again, or ⋮ menu → Phone folder.</string>
     <string name="err_local_access">The folder of the phone can no longer be read: choose it again from the ⋮ menu.</string>
     <string name="err_local_not_found">Not found on the phone: refresh the folder.</string>
 
@@ -172,7 +172,7 @@
     <string name="dl_delete">Delete</string>
     <string name="dl_delete_confirm">Delete «%1$s» from the phone?</string>
     <string name="dl_delete_failed">Could not delete it: refresh the folder and try again.</string>
-    <string name="dl_choose_folder">Downloads are saved in a «Xena» folder inside a folder of the phone (for example Music), where the Phone view shows them and other apps can play them too. Choose that folder.</string>
+    <string name="dl_choose_folder">Choose the folder where Xena will create its «Xena» folder for the downloads (for example Music, or the folder of your music in the Phone view). The downloads are normal files that other apps can play too.</string>
     <string name="dl_started">Download started: the progress is in the notification.</string>
     <string name="dl_channel">Downloads</string>
     <string name="dl_preparing">Preparing the download…</string>
@@ -193,4 +193,18 @@
     <string name="repeat_off">Repeat off</string>
     <string name="repeat_all">Repeat all</string>
     <string name="repeat_one">Repeat this track</string>
+
+    <!-- Folders of the phone and of the downloads -->
+    <string name="menu_phone_folder">Phone folder</string>
+    <string name="menu_downloads_folder">Downloads folder</string>
+    <string name="folder_phone_current">The Phone view shows the folder «%1$s» and its subfolders.</string>
+    <string name="folder_phone_none">No folder of the phone chosen yet.</string>
+    <string name="folder_downloads_current">Downloads go into «%1$s».\n\nIf you change the folder, the tracks already downloaded stay where they are: Xena marks and plays from the phone only those in the folder in use.</string>
+    <string name="folder_downloads_none">No downloads folder chosen yet: Xena asks for it at the first download.</string>
+    <string name="change">Change</string>
+    <string name="close">Close</string>
+    <string name="dl_confirm">Downloads will go into «%1$s».</string>
+    <string name="dl_ok">OK</string>
+    <string name="dl_other_folder">Another folder</string>
+    <string name="dl_where">Downloads go into «%1$s».</string>
 </resources>

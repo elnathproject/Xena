@@ -154,8 +154,8 @@
     <string name="start_title">Dove si trova la tua musica?</string>
     <string name="start_remote">Su un server (S3 o WebDAV)</string>
     <string name="start_phone">In una cartella di questo telefono</string>
-    <string name="choose_folder">Scegli la cartella sul telefono</string>
-    <string name="phone_none">Nessuna cartella del telefono scelta: menu ⋮ → Scegli la cartella sul telefono.</string>
+    <string name="choose_folder">Scegli la cartella</string>
+    <string name="phone_none">Nessuna cartella del telefono scelta: tocca di nuovo Telefono, oppure menu ⋮ → Cartella del telefono.</string>
     <string name="err_local_access">La cartella del telefono non è più leggibile: sceglila di nuovo dal menu ⋮.</string>
     <string name="err_local_not_found">Non trovato sul telefono: aggiorna la cartella.</string>
 
@@ -168,7 +168,7 @@
     <string name="dl_delete">Elimina</string>
     <string name="dl_delete_confirm">Eliminare «%1$s» dal telefono?</string>
     <string name="dl_delete_failed">Non è stato possibile eliminarlo: aggiorna la cartella e riprova.</string>
-    <string name="dl_choose_folder">I download vanno in una cartella «Xena» dentro una cartella del telefono (per esempio Musica): li vedi nella vista Telefono e li possono suonare anche le altre app. Scegli quella cartella.</string>
+    <string name="dl_choose_folder">Scegli la cartella in cui Xena creerà la sua cartella «Xena» per i download (per esempio Musica, o la cartella della tua musica nella vista Telefono). I download sono normali file che possono suonare anche le altre app.</string>
     <string name="dl_started">Download avviato: l\'avanzamento è nella notifica.</string>
     <string name="dl_channel">Download</string>
     <string name="dl_preparing">Preparazione del download…</string>
@@ -189,4 +189,18 @@
     <string name="repeat_off">Ripetizione disattivata</string>
     <string name="repeat_all">Ripeti tutto</string>
     <string name="repeat_one">Ripeti questo brano</string>
+
+    <!-- Folders of the phone and of the downloads -->
+    <string name="menu_phone_folder">Cartella del telefono</string>
+    <string name="menu_downloads_folder">Cartella dei download</string>
+    <string name="folder_phone_current">La vista Telefono mostra la cartella «%1$s» e le sue sottocartelle.</string>
+    <string name="folder_phone_none">Nessuna cartella del telefono scelta.</string>
+    <string name="folder_downloads_current">I download vanno in «%1$s».\n\nSe cambi cartella, i brani già scaricati restano dove sono: Xena segna e suona dal telefono solo quelli nella cartella in uso.</string>
+    <string name="folder_downloads_none">Nessuna cartella dei download scelta: Xena la chiede al primo download.</string>
+    <string name="change">Cambia</string>
+    <string name="close">Chiudi</string>
+    <string name="dl_confirm">I download andranno in «%1$s».</string>
+    <string name="dl_ok">Va bene</string>
+    <string name="dl_other_folder">Un\'altra cartella</string>
+    <string name="dl_where">I download vanno in «%1$s».</string>
 </resources>

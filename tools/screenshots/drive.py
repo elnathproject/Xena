@@ -166,15 +166,23 @@ def main():
     x, y = find(text="01 - ")
     sh(f"input swipe {x} {y} {x} {y} 900")  # press and hold
     tap(text="Download", exact=True)
-    # no folder of the phone yet: Xena asks for one, the system picker opens on Music
-    tap(text="Choose the folder on the phone", exact=True)
+    # no folder yet: Xena asks where to put the downloads, the system picker opens on Music
+    tap(text="Choose the folder", exact=True)
     tap(text="Use this folder", exact=True)
     tap(text="Allow", exact=True)
     find(text="✓", timeout=60)
     shot(out, "6-downloaded-mark.png")
 
-    # the download is a normal file in Music/Xena/<server>/<album>/, played from the Phone view
+    # ⋮ → Downloads folder shows where they go
+    tap(rid="menu")
+    tap(text="Downloads folder", exact=True)
+    find(text="Music/Xena")
+    tap(text="Close", exact=True)
+
+    # the Phone view has its own folder: chosen now, Music again, so the download shows there
     tap(text="Phone", exact=True)
+    tap(text="Use this folder", exact=True)
+    tap_if("Allow")
     tap(text="Xena", exact=True)
     tap(text="cloud.example.com", exact=True)
     tap(text=ALBUM, exact=True)
@@ -198,6 +206,14 @@ def main():
         time.sleep(1)
     shot(out, "8-restored.png")
     formats(out)
+
+
+def tap_if(text, timeout=8):
+    """Taps a button that Android may or may not show."""
+    try:
+        tap(text=text, exact=True, timeout=timeout)
+    except SystemExit:
+        pass
 
 
 def node_text(rid):

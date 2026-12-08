@@ -15,58 +15,73 @@ import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * A folder of the phone (or of an SD card) chosen with the system picker. Xena gets access to that
- * folder only, kept across restarts, without asking for access to all the files of the phone.
- * The downloads from the server go into its «Xena» subfolder.
+ * Folders chosen with the system picker, each kept with its own persisted access: the folder of
+ * the phone (the Phone view) and the folder of the downloads (where Xena creates «Xena/»). They can
+ * be the same folder or two different ones; the access to a folder is given back to Android only
+ * when neither uses it any more.
  */
+enum class Folder(private val key: String) {
+    PHONE("phone"),
+    DOWNLOADS("downloads");
+
+    /** The folder, or null if none was chosen or the access has been lost. */
+    fun tree(context: Context): Uri? {
+        val app = context.applicationContext
+        val tree = prefs(app).getString(key + "Tree", null)?.let(Uri::parse) ?: return null
+        return tree.takeIf { t -> app.contentResolver.persistedUriPermissions.any { it.uri == t && it.isReadPermission } }
+    }
+
+    /** Name of the folder as Android shows it («Music», «mp3»). */
+    fun label(context: Context): String? = tree(context)?.let { prefs(context.applicationContext).getString(key + "Label", null) }
+
+    /** Keeps the access to a folder returned by the picker (read and write) and forgets the previous one. */
+    fun save(context: Context, tree: Uri) {
+        val app = context.applicationContext
+        val resolver = app.contentResolver
+        runCatching { resolver.takePersistableUriPermission(tree, READ_WRITE) }.onFailure {
+            runCatching { resolver.takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        }
+        val prefs = prefs(app)
+        val old = prefs.getString(key + "Tree", null)?.let(Uri::parse)
+        val label = runCatching {
+            val doc = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+            resolver.query(doc, arrayOf(Document.COLUMN_DISPLAY_NAME), null, null, null)?.use { c ->
+                if (c.moveToFirst()) c.getString(0) else null
+            }
+        }.getOrNull() ?: tree.lastPathSegment?.substringAfterLast(':').orEmpty()
+        prefs.edit().putString(key + "Tree", tree.toString()).putString(key + "Label", label).apply()
+        val stillUsed = values().any { prefs.getString(it.key + "Tree", null) == old?.toString() }
+        if (old != null && old != tree && !stillUsed) {
+            runCatching { resolver.releasePersistableUriPermission(old, READ_WRITE) }
+            runCatching { resolver.releasePersistableUriPermission(old, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        }
+    }
+
+    companion object {
+        private const val READ_WRITE = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        private fun prefs(app: Context) = app.getSharedPreferences("xena_ui", Context.MODE_PRIVATE)
+
+        /** True if Xena may write in the folder. */
+        fun canWrite(context: Context, tree: Uri) =
+            context.applicationContext.contentResolver.persistedUriPermissions.any { it.uri == tree && it.isWritePermission }
+    }
+}
+
+/** The folder of the phone as a source of the Phone view. */
 class PhoneConfig(private val app: Context, val tree: Uri, override val label: String) : SourceConfig {
     override val root: String get() = ""
     override val id: String get() = "phone:$tree"
     override fun client(): MusicSource = source()
     fun source() = PhoneSource(app.contentResolver, tree)
 
-    /** True if Xena may also write in the folder (needed for the downloads). */
-    val canWrite: Boolean
-        get() = app.contentResolver.persistedUriPermissions.any { it.uri == tree && it.isWritePermission }
-
     override fun equals(other: Any?) = other is PhoneConfig && other.tree == tree && other.label == label
     override fun hashCode() = tree.hashCode()
     override fun toString() = "PhoneConfig($label)"
 
     companion object {
-        private const val PREFS = "xena_ui"
-        private const val KEY_TREE = "phoneTree"
-        private const val KEY_LABEL = "phoneLabel"
-        private const val READ_WRITE = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-
-        /** The chosen folder, or null if none was chosen or the access has been lost. */
         fun load(context: Context): PhoneConfig? {
-            val app = context.applicationContext
-            val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            val tree = prefs.getString(KEY_TREE, null)?.let(Uri::parse) ?: return null
-            if (app.contentResolver.persistedUriPermissions.none { it.uri == tree && it.isReadPermission }) return null
-            return PhoneConfig(app, tree, prefs.getString(KEY_LABEL, null) ?: tree.lastPathSegment.orEmpty())
-        }
-
-        /** Keeps the access to the folder returned by the picker (read and write) and forgets the previous one. */
-        fun save(context: Context, tree: Uri) {
-            val app = context.applicationContext
-            val resolver = app.contentResolver
-            val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            runCatching { resolver.takePersistableUriPermission(tree, READ_WRITE) }.onFailure {
-                runCatching { resolver.takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-            }
-            prefs.getString(KEY_TREE, null)?.let(Uri::parse)?.takeIf { it != tree }?.let { old ->
-                runCatching { resolver.releasePersistableUriPermission(old, READ_WRITE) }
-                runCatching { resolver.releasePersistableUriPermission(old, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-            }
-            val label = runCatching {
-                val doc = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
-                resolver.query(doc, arrayOf(Document.COLUMN_DISPLAY_NAME), null, null, null)?.use { c ->
-                    if (c.moveToFirst()) c.getString(0) else null
-                }
-            }.getOrNull() ?: tree.lastPathSegment?.substringAfterLast(':').orEmpty()
-            prefs.edit().putString(KEY_TREE, tree.toString()).putString(KEY_LABEL, label).apply()
+            val tree = Folder.PHONE.tree(context) ?: return null
+            return PhoneConfig(context.applicationContext, tree, Folder.PHONE.label(context) ?: tree.lastPathSegment.orEmpty())
         }
     }
 }

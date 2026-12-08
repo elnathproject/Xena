@@ -14,6 +14,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.net.Uri
 import android.provider.DocumentsContract
 import android.view.View
 import android.view.ViewGroup
@@ -49,6 +50,7 @@ import com.ciccarelli.xena.download.DownloadService
 import com.ciccarelli.xena.download.Downloads
 import com.ciccarelli.xena.eq.EqStore
 import com.ciccarelli.xena.playback.PlaybackService
+import com.ciccarelli.xena.source.Folder
 import com.ciccarelli.xena.source.PhoneConfig
 import com.ciccarelli.xena.source.SourceConfig
 import com.google.common.util.concurrent.ListenableFuture
@@ -101,15 +103,22 @@ class MainActivity : ComponentActivity() {
     private val adapter = EntryAdapter()
     private val tabs = mutableMapOf<Where, TextView>()
 
-    /** Download asked before a folder of the phone was chosen: it starts once the folder is chosen. */
+    /** Download asked before the downloads folder was chosen: it starts once the folder is chosen. */
     private var waitingDownload: List<String>? = null
 
-    private val pickFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+    private val pickPhoneFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri == null) return@registerForActivityResult
+        Folder.PHONE.save(this, uri)
+        switchTo(Where.PHONE)
+    }
+
+    private val pickDownloadsFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         val waiting = waitingDownload
         waitingDownload = null
         if (uri == null) return@registerForActivityResult
-        PhoneConfig.save(this, uri)
-        if (waiting != null) download(waiting) else switchTo(Where.PHONE)
+        Folder.DOWNLOADS.save(this, uri)
+        Toast.makeText(this, getString(R.string.dl_where, downloadsPath()), Toast.LENGTH_LONG).show()
+        if (waiting != null) startDownload(waiting) else refreshLocal()
     }
 
     private val downloadsChanged: () -> Unit = { main.post { refreshLocal() } }
@@ -302,13 +311,13 @@ class MainActivity : ComponentActivity() {
             menuInflater.inflate(R.menu.main, menu)
             menu.findItem(R.id.action_download_folder).isVisible =
                 where == Where.REMOTE && (content.tracks.isNotEmpty() || content.folders.isNotEmpty())
-            menu.findItem(R.id.action_choose_folder).isVisible = where == Where.PHONE
             setOnMenuItemClickListener {
                 when (it.itemId) {
                     R.id.action_refresh -> load()
                     R.id.action_download_folder ->
                         download(content.tracks.map { t -> t.key } + content.folders.map { f -> f.prefix })
-                    R.id.action_choose_folder -> chooseFolder()
+                    R.id.action_phone_folder -> folderDialog(Folder.PHONE)
+                    R.id.action_downloads_folder -> folderDialog(Folder.DOWNLOADS)
                     R.id.action_eq -> EqDialog(this@MainActivity).show()
                     R.id.action_settings -> startActivity(Intent(this@MainActivity, SettingsActivity::class.java))
                 }
@@ -342,7 +351,7 @@ class MainActivity : ComponentActivity() {
         if (w != where) {
             switchTo(w)
         } else if (config == null) {
-            if (w == Where.PHONE) chooseFolder() else if (w == Where.REMOTE) startActivity(Intent(this, SettingsActivity::class.java))
+            if (w == Where.PHONE) choosePhoneFolder() else if (w == Where.REMOTE) startActivity(Intent(this, SettingsActivity::class.java))
         }
     }
 
@@ -359,7 +368,7 @@ class MainActivity : ComponentActivity() {
             else -> lastPrefix(cfg)
         }
         load()
-        if (cfg == null && w == Where.PHONE) chooseFolder()
+        if (cfg == null && w == Where.PHONE) choosePhoneFolder()
     }
 
     private fun updateTabs() {
@@ -370,15 +379,49 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun chooseFolder() {
+    private val music: Uri
+        get() = DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Music")
+
+    /** The picker opens on the folder already chosen, or on Music. */
+    private fun choosePhoneFolder() = pick(pickPhoneFolder, Folder.PHONE.tree(this) ?: music)
+
+    /** The picker opens on the downloads folder, or on the folder shown in the Phone view, or on Music. */
+    private fun chooseDownloadsFolder() {
+        val phone = PhoneConfig.load(this)
+        val shown = if (where == Where.PHONE && phone != null) phone.source().find(prefix) else null
+        pick(pickDownloadsFolder, Folder.DOWNLOADS.tree(this) ?: shown ?: phone?.tree ?: music)
+    }
+
+    private fun pick(launcher: androidx.activity.result.ActivityResultLauncher<Uri?>, start: Uri) {
         try {
-            // the picker opens on the folder already chosen, or on Music
-            val start = PhoneConfig.load(this)?.tree
-                ?: DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Music")
-            pickFolder.launch(start)
+            launcher.launch(start)
         } catch (e: android.content.ActivityNotFoundException) {
             Toast.makeText(this, R.string.err_generic, Toast.LENGTH_SHORT).show()
         }
+    }
+
+    /** «mp3/Xena»: where the downloads go. */
+    private fun downloadsPath() = (Downloads.label(this) ?: "…") + "/" + LocalPaths.FOLDER
+
+    /** ⋮ → Phone folder or Downloads folder: the folder in use, and a button to change it. */
+    private fun folderDialog(folder: Folder) {
+        val message = when (folder) {
+            Folder.PHONE -> Folder.PHONE.label(this)?.let { getString(R.string.folder_phone_current, it) }
+                ?: getString(R.string.folder_phone_none)
+            Folder.DOWNLOADS -> if (Downloads.tree(this) != null) {
+                getString(R.string.folder_downloads_current, downloadsPath())
+            } else {
+                getString(R.string.folder_downloads_none)
+            }
+        }
+        AlertDialog.Builder(this)
+            .setTitle(if (folder == Folder.PHONE) R.string.menu_phone_folder else R.string.menu_downloads_folder)
+            .setMessage(message)
+            .setNegativeButton(R.string.close, null)
+            .setPositiveButton(R.string.change) { _, _ ->
+                if (folder == Folder.PHONE) choosePhoneFolder() else chooseDownloadsFolder()
+            }
+            .show()
     }
 
     /** The last folder opened in a view, if it is still inside its starting folder. */
@@ -405,24 +448,24 @@ class MainActivity : ComponentActivity() {
         when (where) {
             Where.REMOTE -> when (item) {
                 is Library.Track -> if (LocalPaths.segment(item.name) in local) {
-                    actions += getString(R.string.dl_remove) to { removeDownload(Downloads.path(cfg.label, item.key), Library.title(item.name)) }
+                    actions += getString(R.string.dl_remove) to { removeDownload(Downloads.path(cfg.label, item.key), Library.title(item.name), Folder.DOWNLOADS) }
                 } else {
                     actions += getString(R.string.dl_track) to { download(listOf(item.key)) }
                 }
                 is Library.Folder -> {
                     actions += getString(R.string.dl_folder) to { download(listOf(item.prefix)) }
                     if (LocalPaths.segment(item.name) in local) {
-                        actions += getString(R.string.dl_remove_folder) to { removeDownload(Downloads.path(cfg.label, item.prefix), item.name) }
+                        actions += getString(R.string.dl_remove_folder) to { removeDownload(Downloads.path(cfg.label, item.prefix), item.name, Folder.DOWNLOADS) }
                     }
                 }
             }
             // in the folder of the phone, only what Xena downloaded can be deleted from here
             Where.PHONE -> when (item) {
                 is Library.Track -> if (item.key.startsWith(LocalPaths.FOLDER + "/")) {
-                    actions += getString(R.string.dl_remove) to { removeDownload(item.key, Library.title(item.name)) }
+                    actions += getString(R.string.dl_remove) to { removeDownload(item.key, Library.title(item.name), Folder.PHONE) }
                 }
                 is Library.Folder -> if (item.prefix.startsWith(LocalPaths.FOLDER + "/")) {
-                    actions += getString(R.string.dl_remove_folder) to { removeDownload(item.prefix, item.name) }
+                    actions += getString(R.string.dl_remove_folder) to { removeDownload(item.prefix, item.name, Folder.PHONE) }
                 }
             }
         }
@@ -440,22 +483,36 @@ class MainActivity : ComponentActivity() {
 
     /**
      * Keys of tracks, or prefixes of folders, of the server. The files go into the «Xena» folder
-     * inside the folder of the phone: without one (or without permission to write in it) Xena
-     * first asks to choose it.
+     * inside the downloads folder. The first time Xena says where that is (the folder of the phone,
+     * if there is one) and asks to confirm it or choose another; without a folder it asks to choose one.
      */
     private fun download(keys: List<String>) {
         if (keys.isEmpty()) return
-        if (PhoneConfig.load(this)?.canWrite != true) {
-            AlertDialog.Builder(this)
+        val tree = Downloads.tree(this)
+        val other = android.content.DialogInterface.OnClickListener { _, _ ->
+            waitingDownload = keys
+            chooseDownloadsFolder()
+        }
+        when {
+            tree == null || !Folder.canWrite(this, tree) -> AlertDialog.Builder(this)
                 .setMessage(R.string.dl_choose_folder)
                 .setNegativeButton(R.string.cancel, null)
-                .setPositiveButton(R.string.choose_folder) { _, _ ->
-                    waitingDownload = keys
-                    chooseFolder()
+                .setPositiveButton(R.string.choose_folder, other)
+                .show()
+            !Downloads.confirmed(this) -> AlertDialog.Builder(this)
+                .setMessage(getString(R.string.dl_confirm, downloadsPath()))
+                .setNeutralButton(R.string.cancel, null)
+                .setNegativeButton(R.string.dl_other_folder, other)
+                .setPositiveButton(R.string.dl_ok) { _, _ ->
+                    Folder.DOWNLOADS.save(this, tree) // confirmed: it stays, even if the folder of the phone changes
+                    startDownload(keys)
                 }
                 .show()
-            return
+            else -> startDownload(keys)
         }
+    }
+
+    private fun startDownload(keys: List<String>) {
         askNotificationPermission()
         Downloads.pending += keys.filterNot { it.endsWith("/") }
         DownloadService.enqueue(this, keys)
@@ -463,15 +520,16 @@ class MainActivity : ComponentActivity() {
         adapter.notifyDataSetChanged()
     }
 
-    /** [path]: inside the folder of the phone («Xena/bucket/Album/01.mp3», or a folder ending in «/»). */
-    private fun removeDownload(path: String, name: String) {
+    /** [path]: inside [folder] («Xena/bucket/Album/01.mp3», or a folder ending in «/»). */
+    private fun removeDownload(path: String, name: String, folder: Folder) {
         AlertDialog.Builder(this)
             .setMessage(getString(R.string.dl_delete_confirm, name))
             .setNegativeButton(R.string.cancel, null)
             .setPositiveButton(R.string.dl_delete) { _, _ ->
                 io.execute {
                     val ok = runCatching {
-                        val phone = PhoneConfig.load(this)?.source() ?: error("no folder")
+                        val tree = (if (folder == Folder.PHONE) Folder.PHONE.tree(this) else Downloads.tree(this)) ?: error("no folder")
+                        val phone = com.ciccarelli.xena.source.PhoneSource(contentResolver, tree)
                         phone.delete(phone.find(path) ?: error("not found"))
                     }.isSuccess
                     Downloads.changed()
