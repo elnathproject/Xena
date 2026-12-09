@@ -87,7 +87,10 @@ class SpectrumTest {
             val a = SpectrumAnalyzer(48000)
             a.add(tone, tone, Channel.STEREO, speed, 1 / 60.0)
             repeat(60) { a.add(silence, silence, Channel.STEREO, speed, 1 / 60.0) }
-            assertEquals("$speed", -speed.fallDb, db(a.peak[171]), 0.05)
+            // after one second: the fall of the peak, or that of the average where it is slower
+            val average = if (speed == Speed.INFINITE) -100.0 else -10 / Math.log(10.0) / speed.averageSeconds
+            assertEquals("$speed", maxOf(-speed.fallDb, average), db(a.peak[171]), 0.05)
+            for (k in a.peak.indices) assertTrue("$speed, bin $k", a.peak[k] >= a.rms[k])
             if (speed == Speed.INFINITE) assertEquals(10 * log10(1 / 61.0), db(a.rms[171]), 0.05)
             a.reset()
             a.add(silence, silence, Channel.STEREO, speed, 1 / 60.0)

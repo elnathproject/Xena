@@ -140,8 +140,9 @@ class SpectrumAnalyzer(val sampleRate: Int) {
             leftPower[k] += (l - leftPower[k]) * fresh
             rightPower[k] += (r - rightPower[k]) * fresh
             common[k] += (both - common[k]) * fresh
-            peak[k] = max(p, peak[k] * fall)
             rms[k] += (p - rms[k]) * fresh
+            // a peak that falls faster than the average stops on it: it is never the lower of the two
+            peak[k] = max(max(p, peak[k] * fall), rms[k])
         }
         seconds += dt
         empty = false

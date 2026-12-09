@@ -106,6 +106,14 @@ Five live graphs of what is playing, one per page: swipe sideways to go from one
 - **Stereo scope:** how loud the sound is in each direction, from left to right. The red corners are sounds in opposite phase.
 - **Peak meter:** true peak of each channel (amber, with the highest of the last 1.5 seconds as a line) and RMS (violet). The line above gives the highest true peak of the track, until **Reset**.
 
+<p align="center">
+  <img src="docs/screenshots/8-spectrum.png" width="160" alt="Spectrum: peak and RMS curves">
+  <img src="docs/screenshots/9-correlation.png" width="160" alt="Phase correlation at each frequency">
+  <img src="docs/screenshots/10-goniometer.png" width="160" alt="Goniometer">
+  <img src="docs/screenshots/11-stereo-scope.png" width="160" alt="Stereo scope">
+  <img src="docs/screenshots/12-peak-meter.png" width="160" alt="Peak meter of the two channels">
+</p>
+
 The choices of the spectrum are inspired by those of analyzers such as TDR Prism, but the code and the exact speeds are Xena's own. The size and the window of the FFT follow [Open Spectrum Analyzer](https://github.com/hamelatoire-plugins/open-spectrum-analyzer) (GPL-3.0-or-later).
 
 ## How it works
