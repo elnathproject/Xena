@@ -596,10 +596,24 @@ def analyzer(out):
         tap(text=old, exact=True)
         tap(text=new, exact=True)
 
-    def swipe():
-        # not faster: the emulator would send only the two ends of the movement
-        sh("input swipe 918 1200 162 1200 400")
-        time.sleep(1.5)
+    def swipe(title, back=False, wide=False):
+        """
+        To the next page, whose title is expected. «input swipe» on a slow emulator may send only
+        the two ends of the movement: here every step is sent, and the tries are counted.
+        """
+        a, b, y = (2040, 360, 540) if wide else (918, 162, 1200)
+        if back:
+            a, b = b, a
+        steps = [f"input motionevent MOVE {a + (b - a) * k // 8} {y}" for k in range(1, 9)]
+        for attempt in range(1, 4):
+            sh("; ".join([f"input motionevent DOWN {a} {y}", *steps, f"input motionevent UP {b} {y}"]))
+            time.sleep(1.5)
+            paused = node_text("analyzer_title") is not None  # None: the screen is moving, it cannot be read
+            if not paused or (node_text("analyzer_reading") or "").startswith(title):
+                print(f"analyzer: to {title}, tries: {attempt}" + ("" if paused else " (not checked)"))
+                return
+        shot(out, "17-analyzer-fail.png")
+        raise SystemExit(f"cannot reach the page {title}")
 
     def number(text):
         return float(text.replace("−", "-"))
@@ -624,46 +638,44 @@ def analyzer(out):
     if not m or "B5" not in reading or abs(number(m[1]) + 14.1) > 1.5 or abs(number(m[2]) + 14.1) > 1.5:
         raise SystemExit("wrong spectrum")
     for page in ("Phase correlation", "Goniometer", "Stereo scope"):
-        swipe()
+        swipe(page)
         reading = node_text("analyzer_reading")
         print("analyzer:", reading)
         if reading != f"{page} · −1.00":
-            shot(out, "17-analyzer-fail.png")
             raise SystemExit(f"wrong {page}")
-    swipe()
+    swipe("Highest true peak")
     reading = node_text("analyzer_reading")
     print("analyzer:", reading)
     if reading != "Highest true peak: L −12.0 · R −18.1 dBTP":
         raise SystemExit("wrong peak meter")
     tap(text="Reset", exact=True)
-    for _ in range(4):
-        sh("input swipe 160 1200 920 1200 400")
-        time.sleep(1.5)
+    for page in ("Stereo scope", "Goniometer", "Phase correlation", "Spectrum"):
+        swipe(page, back=True)
     choose("Raw", "1/6 octave")
     choose("0 dB/octave", "4.5 dB/octave")
 
-    # the images
+    # the images: each page after some seconds of music, then turned while paused
     sh("input keyevent KEYCODE_MEDIA_NEXT")
-    sh("input keyevent KEYCODE_MEDIA_PLAY")
-    time.sleep(8)
-    shot(out, "8-spectrum.png")
-    sh("input swipe 918 1200 162 1200 400")
-    time.sleep(3)
-    print(sh(f"top -b -n 1 -o %CPU,ARGS | grep {PKG} | head -2"))
-    shot(out, "9-correlation.png")
-    for name in ("10-goniometer.png", "11-stereo-scope.png", "12-peak-meter.png"):
-        swipe()
+    pages = (("Spectrum", "8-spectrum.png"), ("Phase correlation", "9-correlation.png"), ("Goniometer", "10-goniometer.png"),
+             ("Stereo scope", "11-stereo-scope.png"), ("Highest true peak", "12-peak-meter.png"))
+    for k, (page, name) in enumerate(pages):
+        if k:
+            swipe(page)
+        sh("input keyevent KEYCODE_MEDIA_PLAY")
+        time.sleep(6)
+        if k in (0, 2):
+            print(sh(f"top -b -n 1 -o %CPU,ARGS | grep {PKG} | head -2"))
         shot(out, name)
-    sh("input keyevent KEYCODE_MEDIA_PAUSE")
+        sh("input keyevent KEYCODE_MEDIA_PAUSE")
+        time.sleep(1)
     tap(rid="analyzer_rotate")
     time.sleep(3)
-    shot(out, "17-analyzer-wide-meter.png")
+    shot(out, "17-analyzer-wide-5.png")
     if not (node_text("analyzer_reading") or "").startswith("Highest true peak"):
         raise SystemExit("another page after turning the phone")
-    for name in ("scope", "goniometer", "correlation", "spectrum"):
-        sh("input swipe 360 540 2040 540 400")
-        time.sleep(1.5)
-        shot(out, f"17-analyzer-wide-{name}.png")
+    for k in (3, 2, 1, 0):
+        swipe(pages[k][0], back=True, wide=True)
+        shot(out, f"17-analyzer-wide-{k + 1}.png")
     tap(rid="analyzer_rotate")
     time.sleep(3)
     tap(rid="analyzer_close")
