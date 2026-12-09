@@ -132,6 +132,7 @@ def main():
     os.makedirs(out, exist_ok=True)
     adb("install", "-r", apk)
     sh(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS")
+    sh("settings put global hide_error_dialogs 1")  # the emulator's launcher sometimes hangs: no window about it
     demo_status_bar()
 
     # first start: nothing set up yet, so the app asks where the music is
