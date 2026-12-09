@@ -328,9 +328,15 @@ def info(out):
         ("6 - Vorbis.ogg", 44100, ["-c:a", "libvorbis", "-q:a", "8"], ("44.1 kHz", "None (lossy format)")),
         ("7 - AIFF 24.aiff", 44100, ["-c:a", "pcm_s24be", "-write_id3v2", "1"], ("44.1 kHz", "24 bits")),
         ("8 - WavPack 16.wv", 44100, ["-c:a", "wavpack", "-sample_fmt", "s16p"], ("44.1 kHz", "16 bits")),
+        ("9 - MP3 CBR cover.mp3", 44100, ["-c:a", "libmp3lame", "-b:a", "128k"], ("44.1 kHz", "None (lossy format)")),
+        ("10 - MP3 VBR cover.mp3", 44100, ["-c:a", "libmp3lame", "-q:a", "2"], ("44.1 kHz", "None (lossy format)")),
     ]
+    cover = os.path.join(os.environ["RUNNER_TEMP"], "shots", "cover_noise.png")  # large: about 1 MB
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "nullsrc=s=600x600,geq=random(1)*255:128:128",
+                    "-frames:v", "1", "-pix_fmt", "rgb24", cover], check=True)
     for name, rate, codec, _ in cases:
-        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", noise.format(r=rate), *tags, *codec,
+        picture = ["-i", cover, "-map", "0", "-map", "1", "-c:v", "copy"] if "cover" in name else []
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", noise.format(r=rate), *picture, *tags, *codec,
                         os.path.join(lib, name)], check=True)
     tap(rid="menu")
     tap(text="Refresh", exact=True)
@@ -346,13 +352,23 @@ def info(out):
         expected = {"File name": name, "Duration": "0:40", "Sample rate": rate, "Bit depth": depth,
                     "Title": "Level test", "Artist": "Elm Quartet", "Date": "2025"}
         wrong += [f"{name}: {k} is {rows.get(k)!r}, not {v!r}" for k, v in expected.items() if rows.get(k) != v]
-        shot(out, f"14-info-{name[0]}.png")
+        n = name.split(" ")[0]
+        shot(out, f"14-info-{n}.png")
+        # the bitrate of the audio alone, from the sizes of its packets
+        sizes = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "packet=size", "-of", "csv=p=0",
+                                os.path.join(lib, name)], capture_output=True, text=True, check=True).stdout
+        kbps = sum(int(v.strip(",")) for v in sizes.split()) * 8 / 40 / 1000
+        shown = rows.get("Format", "").replace("\u00a0", " ")
+        mine = re.search(r"(\d+) kbps", shown)
+        print(f"    bitrate: {shown!r}, ffprobe {kbps:.1f}")
+        if not mine or abs(int(mine[1]) - kbps) > max(2, kbps * 0.01) or ("(VBR)" in shown) != ("VBR" in name):
+            wrong.append(f"{name}: format is {shown!r}, ffprobe says {kbps:.1f} kbps")
         start = time.time()
         tap(rid="info_calculate")
         find(text="LUFS-I", timeout=120)
         rows = info_rows()
         print(f"{name}: {time.time() - start:.1f} s", rows)
-        shot(out, f"14-info-{name[0]}-stats.png")
+        shot(out, f"14-info-{n}-stats.png")
         for k, v in ffmpeg_stats(os.path.join(lib, name)).items():
             mine = float(rows.get(k, "nan").split(" ")[0].replace("−", "-"))
             print(f"    {k}: Xena {mine}, ffmpeg {v}")

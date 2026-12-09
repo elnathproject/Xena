@@ -53,7 +53,9 @@ class InfoDialog(private val activity: Activity, private val track: Library.Trac
     private lateinit var status: TextView
     private lateinit var progress: ProgressBar
     private lateinit var calculate: Button
-    private var duration: TextView? = null
+
+    /** Corrects the lines that depend on the duration, once the whole track has been read. */
+    private var exactDuration: (Long) -> Unit = {}
     private var open = true
 
     fun show() {
@@ -100,8 +102,12 @@ class InfoDialog(private val activity: Activity, private val track: Library.Trac
 
     private fun showInfo(i: TrackInfo) {
         status.visibility = View.GONE
-        row(rows, getString(R.string.info_format), format(i))
-        duration = row(rows, getString(R.string.info_duration), if (i.durationUs > 0) time(i.durationUs) else getString(R.string.info_unknown))
+        val formatRow = row(rows, getString(R.string.info_format), format(i, i.durationUs))
+        val durationRow = row(rows, getString(R.string.info_duration), if (i.durationUs > 0) time(i.durationUs) else getString(R.string.info_unknown))
+        exactDuration = { us ->
+            durationRow.text = time(us)
+            formatRow.text = format(i, us)
+        }
         val rate = if (i.sampleRate > 0) "${number(i.sampleRate / 1000.0, 3)} kHz" else getString(R.string.info_unknown)
         row(rows, getString(R.string.info_sample_rate), rate)
         row(
@@ -147,7 +153,7 @@ class InfoDialog(private val activity: Activity, private val track: Library.Trac
         }) { (s, durationUs) ->
             awake(false)
             status.visibility = View.GONE
-            duration?.text = time(durationUs) // exact now, also where the file does not declare it
+            exactDuration(durationUs)
             showStats(s)
             scrollToEnd()
         }
@@ -178,7 +184,7 @@ class InfoDialog(private val activity: Activity, private val track: Library.Trac
     }
 
     /** «FLAC · stereo · 921 kbps · 34.5 MB». */
-    private fun format(i: TrackInfo): String {
+    private fun format(i: TrackInfo, durationUs: Long): String {
         val extension = track.name.substringAfterLast('.', "").uppercase()
         val codec = when (i.mimeType) {
             "audio/raw" -> if (extension == "WV") "WavPack" else if (extension.startsWith("AIF")) "AIFF (PCM)" else "$extension (PCM)"
@@ -197,7 +203,8 @@ class InfoDialog(private val activity: Activity, private val track: Library.Trac
             else -> parts += getString(R.string.info_channels, i.channels)
         }
         val size = if (i.size > 0) i.size else track.size
-        if (size > 0 && i.durationUs > 0) parts += "${Math.round(size * 8_000.0 / i.durationUs)} kbps"
+        val bitrate = i.bitrate(durationUs)
+        if (bitrate > 0) parts += "${(bitrate + 500) / 1000} kbps" + if (i.variableBitrate) " (VBR)" else ""
         if (size > 0) parts += Formatter.formatShortFileSize(activity, size)
         // no line break between a number and its unit
         return parts.joinToString(" · ") { it.replace(' ', '\u00a0') }

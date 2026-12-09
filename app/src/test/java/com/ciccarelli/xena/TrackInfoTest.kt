@@ -10,6 +10,7 @@ import com.ciccarelli.xena.info.FileTags
 import com.ciccarelli.xena.info.Samples
 import com.ciccarelli.xena.info.Tag
 import com.ciccarelli.xena.info.Tags
+import com.ciccarelli.xena.info.TrackInfo
 import com.ciccarelli.xena.info.Trim
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
@@ -138,6 +139,25 @@ class TrackInfoTest {
         assertEquals(expected, Tags.tidy(find(join("wvpk", ByteArray(90_000), ape())).tags))
         val v1 = join("TAG", ByteArray(125))
         assertEquals(expected, Tags.tidy(find(join("wvpk", ByteArray(90_000), ape(), v1)).tags))
+    }
+
+    @Test
+    fun bitrate() {
+        fun variable(file: ByteArray) = FileTags(file.size.toLong()) { at, n ->
+            file.copyOfRange(at.toInt(), minOf(at.toInt() + n, file.size))
+        }.variableBitrate()
+        // after an ID3 tag of 30,000 bytes (7 bits per byte) that mentions the other kind
+        val tag = join("ID3", bytes(3, 0, 0, 0, 1, 0x6a, 0x30), "Info", ByteArray(29_996))
+        assertEquals(true, variable(join(tag, bytes(0xff, 0xfb, 0x90, 0), ByteArray(32), "Xing", ByteArray(5000))))
+        assertEquals(false, variable(join(bytes(0xff, 0xfb, 0x90, 0), ByteArray(32), "Info", ByteArray(5000))))
+        assertEquals(null, variable(ByteArray(5000)))
+        assertEquals(null, variable(ByteArray(3)))
+
+        fun info(audio: Long, constant: Int) = TrackInfo("audio/mpeg", 44100, 2, 0, false, 0, audio + 1_000_000, audio, constant, false, emptyList())
+        assertEquals(245_000L, info(7_350_000, 0).bitrate(240_000_000))
+        assertEquals(320_000L, info(9_700_000, 320_000).bitrate(240_000_000))
+        assertEquals(0L, info(9_700_000, 0).bitrate(0))
+        assertEquals(3010L, find(join("wvpk", ByteArray(90_000), ape())).pictureBytes) // «cover.jpg», zero, 3000 bytes
     }
 
     @Test

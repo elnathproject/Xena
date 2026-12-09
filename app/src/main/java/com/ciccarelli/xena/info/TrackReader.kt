@@ -55,8 +55,21 @@ class TrackInfo(
     val float: Boolean,
     val durationUs: Long,
     val size: Long,
+    /** The file without its pictures: what the average bitrate is computed on. */
+    val audioSize: Long,
+    /** Bits per second when the file declares a constant bitrate (mp3); otherwise 0. */
+    val constantBitrate: Int,
+    /** The file declares a variable bitrate (mp3). */
+    val variableBitrate: Boolean,
     val tags: List<Tag>,
-)
+) {
+    /** Average bits per second of the audio, for a track of this duration; 0 if unknown. */
+    fun bitrate(durationUs: Long): Long = when {
+        constantBitrate > 0 -> constantBitrate.toLong()
+        durationUs > 0 && audioSize > 0 -> Math.round(audioSize * 8_000_000.0 / durationUs)
+        else -> 0
+    }
+}
 
 /**
  * Reads a track outside the player, with the same addresses and extractors (playback/TrackSource):
@@ -83,8 +96,15 @@ class TrackReader(context: Context, private val uri: Uri) {
             if (!d.read()) break
         }
         val f = d.format ?: throw UnsupportedTrack("no audio track")
-        var tags = tags(f.metadata)
-        if (tags.isEmpty()) tags = fileTags(d.length)
+        var tags = Tags.tidy(rawTags(f.metadata))
+        var pictures = pictureBytes(f.metadata)
+        if (tags.isEmpty() && d.length > 0) {
+            val found = fileTags(d.length).find()
+            val id3 = found.id3?.let { Id3Decoder().decode(it, it.size) }
+            tags = Tags.tidy(rawTags(id3) + found.tags)
+            pictures = found.pictureBytes + pictureBytes(id3)
+        }
+        val variable = if (f.sampleMimeType == MimeTypes.AUDIO_MPEG && d.length > 0) fileTags(d.length).variableBitrate() else null
         val own = d.extractor as? SourceDepth
         TrackInfo(
             mimeType = f.sampleMimeType.orEmpty(),
@@ -94,6 +114,9 @@ class TrackReader(context: Context, private val uri: Uri) {
             float = own?.sourceFloat ?: (f.pcmEncoding == C.ENCODING_PCM_FLOAT),
             durationUs = d.seekMap?.durationUs?.takeIf { it != C.TIME_UNSET } ?: 0,
             size = d.length.coerceAtLeast(0),
+            audioSize = (d.length - pictures).coerceAtLeast(0),
+            constantBitrate = if (variable == false) f.averageBitrate.coerceAtLeast(0) else 0,
+            variableBitrate = variable == true,
             tags = tags,
         )
     }
@@ -389,7 +412,7 @@ class TrackReader(context: Context, private val uri: Uri) {
         override fun release() = codec.release()
     }
 
-    private fun tags(m: Metadata?): List<Tag> {
+    private fun rawTags(m: Metadata?): List<Tag> {
         val raw = mutableListOf<Tag>()
         for (i in 0 until (m?.length() ?: 0)) {
             when (val e = m!!.get(i)) {
@@ -404,15 +427,18 @@ class TrackReader(context: Context, private val uri: Uri) {
                 is PictureFrame -> raw += Tag(Tags.COVER, FileTags.kind(e.pictureData))
             }
         }
-        return Tags.tidy(raw)
+        return raw
     }
 
-    private fun fileTags(size: Long): List<Tag> {
-        if (size <= 0) return emptyList()
-        val found = FileTags(size) { position, length -> bytes(position, length) }.find()
-        val id3 = found.id3?.let { tags(Id3Decoder().decode(it, it.size)) }.orEmpty()
-        return Tags.tidy(id3 + found.tags)
+    private fun pictureBytes(m: Metadata?): Long = (0 until (m?.length() ?: 0)).sumOf { i ->
+        when (val e = m!!.get(i)) {
+            is ApicFrame -> e.pictureData.size.toLong()
+            is PictureFrame -> e.pictureData.size.toLong()
+            else -> 0L
+        }
     }
+
+    private fun fileTags(size: Long) = FileTags(size) { position, length -> bytes(position, length) }
 
     private fun bytes(position: Long, length: Int): ByteArray {
         checkCancelled()

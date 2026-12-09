@@ -67,8 +67,10 @@ object Tags {
  * position, fewer (or none) at the end of the file.
  */
 class FileTags(private val size: Long, private val read: (position: Long, length: Int) -> ByteArray) {
-    /** The tags found, and an ID3v2 tag still to be decoded. */
-    class Found(val tags: List<Tag> = emptyList(), val id3: ByteArray? = null)
+    /** The tags found, an ID3v2 tag still to be decoded, and the size of the pictures in [tags]. */
+    class Found(val tags: List<Tag> = emptyList(), val id3: ByteArray? = null, val pictureBytes: Long = 0)
+
+    private var pictureBytes = 0L
 
     private var window = ByteArray(0)
     private var windowStart = 0L
@@ -82,8 +84,22 @@ class FileTags(private val size: Long, private val read: (position: Long, length
             id == "RIFF" && type == "WAVE" -> chunks(bigEndian = false)
             id == "FORM" && (type == "AIFF" || type == "AIFC") -> chunks(bigEndian = true)
             id.startsWith("ID3") -> Found(id3 = id3(0, Int.MAX_VALUE))
-            else -> Found(ape().ifEmpty { id3v1() })
+            else -> ape().ifEmpty { id3v1() }.let { Found(it, pictureBytes = pictureBytes) }
         }
+    }
+
+    /**
+     * True for an mp3 with a variable bitrate, false with a constant one, null if it does not say:
+     * encoders write «Xing» (or «VBRI») or «Info» in the first frame, right after the ID3 tag.
+     */
+    fun variableBitrate(): Boolean? {
+        val h = bytes(0, 10)
+        val start = if (h.size == 10 && latin(h, 0, 3) == "ID3") 10L + id3Length(h) else 0L
+        val frame = String(bytes(start, 2048), Charsets.ISO_8859_1)
+        return listOf("Xing" to true, "VBRI" to true, "Info" to false)
+            .map { (mark, variable) -> frame.indexOf(mark) to variable }
+            .filter { it.first >= 0 }
+            .minByOrNull { it.first }?.second
     }
 
     private fun chunks(bigEndian: Boolean): Found {
@@ -128,10 +144,13 @@ class FileTags(private val size: Long, private val read: (position: Long, length
     private fun id3(at: Long, limit: Int): ByteArray? {
         val h = bytes(at, 10)
         if (h.size < 10 || latin(h, 0, 3) != "ID3") return null
-        val length = 10 + ((h[6].toInt() and 0x7f) shl 21 or ((h[7].toInt() and 0x7f) shl 14) or ((h[8].toInt() and 0x7f) shl 7) or (h[9].toInt() and 0x7f))
+        val length = 10 + id3Length(h)
         if (length > limit || length > MAX_TAG) return null
         return bytes(at, length).takeIf { it.size == length }
     }
+
+    private fun id3Length(h: ByteArray) =
+        (h[6].toInt() and 0x7f shl 21) or (h[7].toInt() and 0x7f shl 14) or (h[8].toInt() and 0x7f shl 7) or (h[9].toInt() and 0x7f)
 
     private fun ape(): List<Tag> {
         for (end in longArrayOf(size, size - 128)) { // the ID3v1 tag, if any, comes after it
@@ -154,7 +173,10 @@ class FileTags(private val size: Long, private val read: (position: Long, length
                 if (valueEnd > b.size) break
                 val key = latin(b, at + 8, nul - at - 8)
                 if (kind == 1) {
-                    if (key.startsWith("Cover Art", ignoreCase = true)) tags += Tag(Tags.COVER, picture(b, nul + 1, valueLength.toInt()))
+                    if (key.startsWith("Cover Art", ignoreCase = true)) {
+                        tags += Tag(Tags.COVER, picture(b, nul + 1, valueLength.toInt()))
+                        pictureBytes += valueLength
+                    }
                 } else {
                     String(b, nul + 1, valueLength.toInt(), Charsets.UTF_8).split('\u0000').forEach { tags += Tag(key, it) }
                 }
