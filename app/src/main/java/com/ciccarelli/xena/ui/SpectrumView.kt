@@ -9,8 +9,10 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.view.MotionEvent
+import android.view.ViewConfiguration
 import com.ciccarelli.xena.R
 import com.ciccarelli.xena.spectrum.SpectrumPoints
+import kotlin.math.abs
 import kotlin.math.ln
 import kotlin.math.pow
 
@@ -31,6 +33,8 @@ class SpectrumView(context: Context) : GraphView(context) {
     private var held: Frame? = null // under the finger
     private var fingerX: Float? = null
     private var touchX = 0f
+    private var downX = 0f
+    private val slop = ViewConfiguration.get(context).scaledTouchSlop
 
     private val edgeLeft = 30 * density // room for the dB
     private val edgeRight = 8 * density
@@ -105,8 +109,14 @@ class SpectrumView(context: Context) : GraphView(context) {
     override fun onTouchEvent(event: MotionEvent): Boolean {
         touchX = event.x
         when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> postDelayed(hold, HOLD_MS)
-            MotionEvent.ACTION_MOVE -> if (held != null) read()
+            MotionEvent.ACTION_DOWN -> {
+                downX = event.x
+                postDelayed(hold, ViewConfiguration.getLongPressTimeout().toLong())
+            }
+            MotionEvent.ACTION_MOVE -> when {
+                held != null -> read()
+                abs(event.x - downX) > slop -> removeCallbacks(hold) // a swipe
+            }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 removeCallbacks(hold)
                 held = null
@@ -134,7 +144,6 @@ class SpectrumView(context: Context) : GraphView(context) {
         private const val TOP_DB = 6f
         private const val BOTTOM_DB = -90f
         private const val STEP_DB = 15
-        private const val HOLD_MS = 200L
         val LINES = (2..9).map { it * 10.0 } + (1..9).map { it * 100.0 } + (1..9).map { it * 1000.0 } + listOf(10_000.0, 20_000.0)
         val LABELS = listOf(
             20.0 to "20", 50.0 to "50", 100.0 to "100", 200.0 to "200", 500.0 to "500",
