@@ -4,10 +4,11 @@ An Android music player that streams a personal music collection straight from a
 
 **Headphone correction built in.** Pick your headphones or earphones from about 9000 models and Xena equalizes everything it plays according to the measured response of that model, towards AutoEq's reference target curve. Keep your own headphones as favorites and switch between them with one tap, even offline. The profiles come from [AutoEq](https://github.com/jaakkopasanen/AutoEq) ([autoeq.app](https://autoeq.app/)) by Jaakko Pasanen: an open project that has collected and processed measurements from many independent reviewers (oratory1990, crinacle, Rtings, Innerfidelity and others) and turned them into ready-to-use corrections for thousands of headphones. Xena only reads its published results; all the measuring and fitting work is AutoEq's and its contributors'. See [Headphone correction](#headphone-correction) below.
 
-**Loudness statistics for people who make music.** Press and hold a track, then **Info** → **Calculate statistics**: Xena measures the whole file and gives its **true peak, RMS, LUFS-M, LUFS-S, LUFS-I and LRA**, according to the ITU-R BS.1770-4 and EBU R128 standards. You can check a mix or a master on the phone, right where it is stored (the bucket, the WebDAV server or the phone itself), and compare it with your references, without opening a DAW. Everything is computed on the phone and the file is measured as it is, untouched by the headphone correction. See [Track statistics](#track-statistics) below.
+**Loudness statistics for people who make music.** Press and hold a track, then **Info** → **Calculate statistics**: Xena measures the whole file and gives its **true peak, RMS, LUFS-M, LUFS-S, LUFS-I and LRA**, according to the ITU-R BS.1770-4 and EBU R128 standards. You can check a mix or a master on the phone, right where it is stored (the bucket, the WebDAV server or the phone itself), and compare it with your references, without opening a DAW. Everything is computed on the phone and the file is measured as it is, untouched by the headphone correction. **Statistics of this folder** puts the tracks of an album side by side and exports the table as CSV. See [Track statistics](#track-statistics) below.
 
 <p>
   <img src="docs/screenshots/6-statistics.png" width="260" alt="Info of a 24-bit FLAC track: format, tags, true peak, RMS, LUFS-M, LUFS-S, LUFS-I and LRA">
+  <img src="docs/screenshots/7-folder-statistics.png" width="260" alt="Statistics of a folder: LUFS-I, true peak and LRA of each track">
 </p>
 
 License: GPL-3.0-or-later (see `LICENSE`). The interface is in English, with an Italian translation used when the phone is set to Italian (`app/src/main/res/values-it/`).
@@ -30,7 +31,7 @@ There was no free and open-source Android music player that talks to S3 directly
 
 The albums are invented: tones with generated cover art, served by a local WebDAV test server. The images are made by the manual workflow `screenshots.yml` on an Android emulator (`tools/screenshots/`).
 
-## Features (version 0.9.0)
+## Features (version 0.10.0)
 
 - **Two kinds of source,** chosen at the top of the settings; both stay saved and switching back and forth needs no retyping:
   - **S3:** endpoint, region, bucket, starting folder, access key and secret key. The bucket can be picked from a drop-down list fetched from the server (`ListBuckets`, run automatically after an import) or typed in by hand when the keys are not allowed to list buckets.
@@ -45,6 +46,7 @@ The albums are invented: tones with generated cover art, served by a local WebDA
 - **Player bar** at the bottom of the screen with the cover art embedded in the track (when there is one), previous, play/pause, next and a progress bar that can be dragged to move within the track. A long title scrolls while the track plays, as in the media widget. Tapping the handle at the top of the bar (or the cover art) shows more controls: elapsed and total time, **shuffle** and **repeat** (all the tracks, or this track only); they stay set at the next start.
 - **Queue:** the queue button in the expanded player lists the tracks in the order they will play. Tap one to play it, drag it by ≡ to move it, swipe it sideways to remove it. Press and hold a track in a folder → **Play next** or **Add to queue**. With shuffle on the list follows the shuffled order, and tracks can be removed but not moved.
 - **Track info:** press and hold a track → **Info** shows the file name, format (with the average bitrate of the audio, and «VBR» for mp3 files that declare it), duration, sample rate, bit depth and tags. **Calculate statistics** measures the whole track: true peak, RMS, highest momentary and short-term loudness (LUFS-M, LUFS-S), integrated loudness (LUFS-I) and loudness range (LRA). See [Track statistics](#track-statistics).
+- **Statistics of a folder:** ⋮ menu → **Statistics of this folder** (or press and hold a folder) lists its tracks with LUFS-I, true peak and LRA. **Calculate** measures the missing ones; **Export CSV** saves all the values.
 - **Gapless:** the next track is loaded while the current one plays, and the encoder delay and padding that MP3, AAC, Vorbis and Opus files declare are trimmed, so live albums and continuous mixes play without a gap, also from the server.
 - **Last track:** when Xena opens it shows the track that was playing, paused at the same point, with the same queue; play carries on from there.
 - **Folders:** ⋮ menu → **Phone folder** and **Downloads folder** show the folder in use and change it. They are independent: changing one does not move the other. Tracks already downloaded stay where they are.
@@ -81,6 +83,11 @@ Useful to whoever mixes or masters music: LUFS-I is the value streaming services
 | LUFS-S | The highest short-term loudness (windows of 3 s). |
 | LUFS-I | The integrated loudness of the whole track, with the gates of the standard. |
 | LRA (LU) | The loudness range: how far apart the quiet and the loud parts are. |
+| Streaming | How far LUFS-I is from −14 LUFS, the level Spotify, YouTube, Tidal and Amazon Music bring the tracks to: a louder track is turned down by that much. Apple Music uses −16 LUFS, so there the track is turned down 2 dB more. |
+
+**A whole folder.** The statistics of a folder show the tracks in a table, with the range of their LUFS-I and the highest true peak: a quick check that the tracks of an album belong together. Only the tracks directly in the folder are listed, not those of its subfolders. The calculation goes on while the table is open, one track at a time, and can be stopped and resumed. A tap on a track opens its info. The CSV file has all the values (duration, true peak, RMS, LUFS-M, LUFS-S, LUFS-I, LRA, distance from −14 LUFS), with commas and decimal points.
+
+**Saved results.** Every result stays on the phone, so a track is read only once. If the size or the date of the file changes, for example after exporting a new version of a mix under the same name, Xena measures it again.
 
 The measurements follow ITU-R BS.1770-4, EBU Tech 3341 and EBU Tech 3342, and describe the file as it is: the headphone correction does not change them. Playback goes on while they are computed. For a track of the server that has not been downloaded, Xena has to read the whole file from the network. Closing the popup stops the calculation. Lossy files (mp3, AAC, Vorbis, Opus) have no bit depth and are measured after decoding.
 

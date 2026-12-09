@@ -20,20 +20,17 @@ import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.annotation.OptIn
-import androidx.media3.common.ParserException
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.datasource.HttpDataSource
 import com.ciccarelli.xena.R
 import com.ciccarelli.xena.data.Library
-import com.ciccarelli.xena.info.Stats
+import com.ciccarelli.xena.info.Measured
+import com.ciccarelli.xena.info.StatsStore
+import com.ciccarelli.xena.info.Streaming
 import com.ciccarelli.xena.info.Tag
 import com.ciccarelli.xena.info.Tags
 import com.ciccarelli.xena.info.TrackInfo
 import com.ciccarelli.xena.info.TrackReader
-import com.ciccarelli.xena.info.UnsupportedTrack
 import com.ciccarelli.xena.playback.TrackSource
-import com.ciccarelli.xena.source.SourceException
-import java.io.IOException
 import java.text.NumberFormat
 import java.util.Locale
 import kotlin.concurrent.thread
@@ -41,10 +38,17 @@ import kotlin.concurrent.thread
 /**
  * Info of a track: file name, format, duration, sample rate, bit depth and tags, read from the
  * beginning of the file. **Calculate statistics** reads and decodes the whole track, to measure true
- * peak, RMS and loudness; closing the popup stops it. [id]: the mediaId of the track.
+ * peak, RMS and loudness; closing the popup stops it. The results are kept ([store]) and shown at
+ * once the next time. [id]: the mediaId of the track.
  */
 @OptIn(UnstableApi::class)
-class InfoDialog(private val activity: Activity, private val track: Library.Track, id: String) {
+class InfoDialog(
+    private val activity: Activity,
+    private val track: Library.Track,
+    id: String,
+    private val store: StatsStore,
+    private val onMeasured: () -> Unit = {},
+) {
     private val reader = TrackReader(activity.applicationContext, TrackSource.uriFor(id))
     private val main = Handler(Looper.getMainLooper())
     private lateinit var dialog: AlertDialog
@@ -93,7 +97,7 @@ class InfoDialog(private val activity: Activity, private val track: Library.Trac
                 progress.visibility = View.GONE
                 result.fold(done) { e ->
                     status.visibility = View.VISIBLE
-                    status.text = describeTrack(e)
+                    status.text = activity.describeTrack(e)
                     failed()
                 }
             }
@@ -123,6 +127,7 @@ class InfoDialog(private val activity: Activity, private val track: Library.Trac
         for (t in i.tags) row(rows, label(t), t.value)
         if (i.tags.isEmpty()) row(rows, getString(R.string.info_no_tags), "")
         calculate.visibility = View.VISIBLE
+        store.get(track)?.let { showStats(it) }
     }
 
     private fun calculate() {
@@ -151,10 +156,12 @@ class InfoDialog(private val activity: Activity, private val track: Library.Trac
             calculate.visibility = View.VISIBLE // to try again
             scrollToEnd()
         }) { (s, durationUs) ->
+            val measured = Measured(s, durationUs)
+            store.put(track, measured)
+            onMeasured()
             awake(false)
             status.visibility = View.GONE
-            exactDuration(durationUs)
-            showStats(s)
+            showStats(measured)
             scrollToEnd()
         }
     }
@@ -165,7 +172,12 @@ class InfoDialog(private val activity: Activity, private val track: Library.Trac
         dialog.window?.run { if (on) addFlags(flag) else clearFlags(flag) }
     }
 
-    private fun showStats(s: Stats) {
+    private fun showStats(m: Measured) {
+        val s = m.stats
+        exactDuration(m.durationUs)
+        calculate.setText(R.string.info_calculate_again)
+        calculate.visibility = View.VISIBLE
+        stats.removeAllViews()
         header(stats, R.string.info_stats)
         row(stats, getString(R.string.info_true_peak), level(s.truePeak, "dBTP"))
         row(stats, getString(R.string.info_rms), level(s.rms, "dBFS"))
@@ -173,15 +185,18 @@ class InfoDialog(private val activity: Activity, private val track: Library.Trac
         row(stats, getString(R.string.info_lufs_s), level(s.shortTerm, "LUFS"))
         row(stats, getString(R.string.info_lufs_i), level(s.integrated, "LUFS"))
         row(stats, getString(R.string.info_lra), level(s.range, "LU"))
+        val offset = Streaming.offset(s) ?: return
+        row(
+            stats, getString(R.string.info_streaming),
+            when {
+                offset < 0 -> getString(R.string.info_streaming_down, tenths(-offset))
+                offset > 0 -> getString(R.string.info_streaming_up, tenths(offset))
+                else -> getString(R.string.info_streaming_same)
+            },
+        )
     }
 
-    /** One decimal, with a proper minus sign; never «−0.0». */
-    private fun level(v: Double?, unit: String): String {
-        if (v == null) return getString(R.string.info_too_short)
-        if (v == Double.NEGATIVE_INFINITY) return "−∞ $unit"
-        val tenths = Math.round(v * 10) / 10.0
-        return String.format(Locale.getDefault(), "%.1f", tenths + 0.0).replace('-', '−') + " " + unit
-    }
+    private fun level(v: Double?, unit: String) = if (v == null) getString(R.string.info_too_short) else "${tenths(v)} $unit"
 
     /** «FLAC · stereo · 921 kbps · 34.5 MB». */
     private fun format(i: TrackInfo, durationUs: Long): String {
@@ -226,24 +241,6 @@ class InfoDialog(private val activity: Activity, private val track: Library.Trac
             else -> return t.key.lowercase().replaceFirstChar { it.uppercase() }
         }
         return getString(id)
-    }
-
-    /** The source errors say what is wrong with the server; the rest is the connection or the format. */
-    private fun describeTrack(e: Throwable): String {
-        var c: Throwable? = e
-        while (c != null) {
-            when (c) {
-                is SourceException -> return activity.describe(c)
-                is HttpDataSource.InvalidResponseCodeException -> return getString(R.string.play_err_http)
-                is UnsupportedTrack, is ParserException -> return getString(R.string.play_err_format)
-            }
-            c = c.cause
-        }
-        return when (e) {
-            is HttpDataSource.HttpDataSourceException -> getString(R.string.play_err_network)
-            is IOException -> getString(R.string.info_unreadable)
-            else -> getString(R.string.play_err_format) // the decoder of the phone gave up
-        }
     }
 
     private fun row(into: LinearLayout, label: String, value: String): TextView {

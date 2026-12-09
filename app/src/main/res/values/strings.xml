@@ -299,4 +299,26 @@ AndroidX Media3 (ExoPlayer), Core, Activity and RecyclerView; OkHttp; Material D
     <string name="tag_composer">Composer</string>
     <string name="tag_comment">Comment</string>
     <string name="tag_cover">Cover art</string>
+
+    <!-- Statistics of a folder (FolderStatsDialog) and level on streaming -->
+    <string name="info_calculate_again">Calculate again</string>
+    <string name="info_streaming">Streaming (−14 LUFS)</string>
+    <string name="info_streaming_down">Turned down by %1$s dB</string>
+    <string name="info_streaming_up">%1$s dB below, not turned down</string>
+    <string name="info_streaming_same">Unchanged</string>
+    <string name="stats_this_folder">Statistics of this folder</string>
+    <string name="stats_folder">Statistics of the folder</string>
+    <string name="stats_track">Track</string>
+    <string name="stats_peak_short">Peak</string>
+    <string name="stats_calculate_all">Calculate</string>
+    <string name="stats_stop">Stop</string>
+    <string name="stats_export">Export CSV</string>
+    <string name="stats_measured">Tracks measured: %1$d of %2$d</string>
+    <string name="stats_loudness">LUFS-I: from %1$s to %2$s</string>
+    <string name="stats_peak">Highest true peak: %1$s dBTP</string>
+    <string name="stats_to_read">Still to be read: %1$d (%2$s).</string>
+    <string name="stats_failed">error</string>
+    <string name="stats_no_tracks">No tracks directly in this folder.</string>
+    <string name="stats_saved">Saved.</string>
+    <string name="stats_not_saved">Could not save the file.</string>
 </resources>

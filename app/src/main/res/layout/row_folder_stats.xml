@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A track in the statistics of a folder (FolderStatsDialog). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingHorizontal="24dp"
+    android:paddingVertical="9dp">
+
+    <TextView
+        android:id="@+id/stats_name"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:paddingEnd="6dp"
+        android:ellipsize="end"
+        android:maxLines="2"
+        android:textColor="@color/xena_text"
+        android:textSize="14sp" />
+
+    <TextView
+        android:id="@+id/stats_loudness"
+        android:layout_width="56dp"
+        android:layout_height="wrap_content"
+        android:gravity="end"
+        android:textColor="@color/xena_text"
+        android:textSize="14sp" />
+
+    <TextView
+        android:id="@+id/stats_peak"
+        android:layout_width="56dp"
+        android:layout_height="wrap_content"
+        android:gravity="end"
+        android:textColor="@color/xena_text"
+        android:textSize="14sp" />
+
+    <TextView
+        android:id="@+id/stats_range"
+        android:layout_width="44dp"
+        android:layout_height="wrap_content"
+        android:gravity="end"
+        android:textColor="@color/xena_text"
+        android:textSize="14sp" />
+</LinearLayout>

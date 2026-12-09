@@ -386,9 +386,11 @@ def statistics_picture(out):
     folder = "Elm Quartet - Masters"
     lib = os.path.join(os.environ["RUNNER_TEMP"], "shots", "lib", folder)
     os.makedirs(lib, exist_ok=True)
-    level = "volume='if(lt(t,30),0.45,if(lt(t,80),0.9,if(lt(t,110),0.6,1)))':eval=frame"
     for n, title in enumerate(("Lantern", "Slow Tide", "Glass Garden", "Northern Window"), 1):
-        seconds = 219 if n == 3 else 20  # only the third one is measured
+        seconds = 219 if n == 3 else 60
+        top = (0.5, 0.75, 1, 0.9)[n - 1]
+        a, b, c = (round(seconds * part) for part in (0.14, 0.36, 0.5))
+        level = f"volume='{top}*if(lt(t,{a}),0.45,if(lt(t,{b}),0.9,if(lt(t,{c}),0.6,1)))':eval=frame"
         noise = (f"anoisesrc=c=pink:r=48000:a=1:d={seconds}:seed={n}[a];anoisesrc=c=pink:r=48000:a=1:d={seconds}:seed={n + 9}[b];"
                  f"[a][b]amerge=inputs=2,volume=1.1,{level},alimiter=limit=0.8:level=false")
         subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", noise, "-c:a", "flac", "-sample_fmt", "s32",
@@ -407,7 +409,60 @@ def statistics_picture(out):
     print(f"statistics of 3:39 at 48 kHz: {time.time() - start:.1f} s", info_rows())
     shot(out, "6-statistics.png")
     tap(text="Close", exact=True)
+    folder_statistics(out, lib)
     tap(text="cloud.example.com", exact=True)
+
+
+def folder_rows():
+    """The lines of the statistics of a folder on screen: track → (LUFS-I, true peak, LRA)."""
+    columns = [nodes(rid) for rid in ("stats_name", "stats_loudness", "stats_peak", "stats_range")]
+    return {name: tuple(c[i][0] for c in columns[1:]) for i, (name, _) in enumerate(columns[0])}
+
+
+def folder_statistics(out, lib):
+    """0.10.0: the statistics of the folder on screen, kept between one opening and the next; the CSV."""
+    def opened(count):
+        tap(rid="menu")
+        tap(text="Statistics of this folder", exact=True)
+        find(text=f"Tracks measured: {count} of 4")
+    opened(1)  # the one measured in its info
+    shot(out, "15-folder-start.png")
+    tap(text="Calculate", exact=True)
+    find(text="Tracks measured: 4 of 4", timeout=240)
+    shot(out, "7-folder-statistics.png")
+    rows = folder_rows()
+    print("folder statistics:", rows)
+    files = sorted(os.listdir(lib))
+    for f in files:
+        ref = ffmpeg_stats(os.path.join(lib, f))
+        mine = [float(v.replace("−", "-")) for v in rows[f[:-5]]]
+        print(f"    {f}: Xena {mine}, ffmpeg {ref['LUFS-I']} {ref['True peak']} {ref['LRA']}")
+        if abs(mine[0] - ref["LUFS-I"]) > 0.15 or abs(mine[1] - ref["True peak"]) > 0.3 or abs(mine[2] - ref["LRA"]) > 0.15:
+            raise SystemExit("folder statistics differ from ffmpeg")
+    # the CSV goes where the system picker says
+    tap(text="Export CSV", exact=True)
+    tap(text="Save", exact=True)
+    find(text="Tracks measured: 4 of 4")
+    path = sh("find /sdcard -name '*loudness.csv' 2>/dev/null").strip().splitlines()[0]
+    csv = adb("exec-out", "cat", f"'{path}'")
+    print(path, csv)
+    if csv.count("\n") != 5 or '"03 - Glass Garden.flac",219.0,' not in csv:
+        raise SystemExit("wrong CSV")
+    # a tap on a track opens its info, with the saved statistics
+    tap(text="01 - Lantern", exact=True)
+    find(text="Streaming (−14 LUFS)")
+    shot(out, "15-info-saved.png")
+    tap(text="Close", exact=True)
+    find(text="Tracks measured: 4 of 4")
+    tap(text="Close", exact=True)
+    # a file exported again: same name, same size, another date → its old values are not used
+    os.utime(os.path.join(lib, files[0]), (time.time(), time.time() - 7200))
+    time.sleep(3)
+    tap(rid="menu")
+    tap(text="Refresh", exact=True)
+    time.sleep(2)
+    opened(3)
+    tap(text="Close", exact=True)
 
 
 def nodes(rid):

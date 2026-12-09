@@ -157,7 +157,7 @@ class WebDavClient(private val cfg: WebDavConfig) : MusicSource {
         private const val MAX_RESPONSE = 64 * 1024 * 1024
 
         private const val PROPFIND_BODY = """<?xml version="1.0" encoding="utf-8"?>
-<d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/><d:getcontentlength/></d:prop></d:propfind>"""
+<d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/><d:getcontentlength/><d:getlastmodified/></d:prop></d:propfind>"""
 
         /** Decodes «%xx» as UTF-8, leaving «+» as it is (in paths it is not a space). */
         fun percentDecode(s: String): String {
@@ -230,7 +230,8 @@ class WebDavClient(private val cfg: WebDavConfig) : MusicSource {
                     folders += "$prefix$name/"
                 } else {
                     val size = props.firstNotNullOfOrNull { it.childText("getcontentlength")?.trim()?.toLongOrNull() } ?: 0L
-                    files += RemoteFile(prefix + name, size)
+                    val modified = props.firstNotNullOfOrNull { it.childText("getlastmodified")?.trim() }.orEmpty()
+                    files += RemoteFile(prefix + name, size, modified)
                 }
             }
             return Listing(folders, files)

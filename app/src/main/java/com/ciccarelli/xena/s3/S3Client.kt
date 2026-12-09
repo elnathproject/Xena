@@ -241,7 +241,7 @@ class S3Client(
                 when (el.name()) {
                     "CommonPrefixes" -> el.childText("Prefix")?.let { folders += it }
                     "Contents" -> el.childText("Key")?.let { key ->
-                        files += RemoteFile(key, el.childText("Size")?.trim()?.toLongOrNull() ?: 0L)
+                        files += RemoteFile(key, el.childText("Size")?.trim()?.toLongOrNull() ?: 0L, el.childText("LastModified")?.trim().orEmpty())
                     }
                     "IsTruncated" -> truncated = el.textContent.trim().equals("true", ignoreCase = true)
                     "NextContinuationToken" -> token = el.textContent

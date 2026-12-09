@@ -50,7 +50,7 @@ object Library {
     val AUDIO_EXTENSIONS = setOf("mp3", "flac", "m4a", "aac", "ogg", "opus", "wav", "aif", "aiff", "aifc", "wv")
 
     data class Folder(val prefix: String, val name: String)
-    data class Track(val key: String, val name: String, val size: Long)
+    data class Track(val key: String, val name: String, val size: Long, val modified: String = "")
     data class Content(val folders: List<Folder>, val tracks: List<Track>, val otherFiles: Int)
 
     /** Hidden files and folders, including the «._*» files macOS writes on external drives. */
@@ -71,7 +71,7 @@ object Library {
         for (f in listing.files) {
             val name = f.key.removePrefix(prefix)
             if (name.isEmpty() || name.contains('/') || isHidden(name)) continue // folder placeholder
-            if (isAudio(name)) tracks += Track(f.key, name, f.size) else other++
+            if (isAudio(name)) tracks += Track(f.key, name, f.size, f.modified) else other++
         }
         return Content(folders, tracks.sortedWith(compareBy(NaturalOrder) { it.name }), other)
     }

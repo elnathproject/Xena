@@ -57,6 +57,7 @@ import com.ciccarelli.xena.download.Downloads
 import com.ciccarelli.xena.eq.EqStore
 import com.ciccarelli.xena.playback.PlaybackService
 import com.ciccarelli.xena.source.Folder
+import com.ciccarelli.xena.info.StatsStore
 import com.ciccarelli.xena.source.PhoneConfig
 import com.ciccarelli.xena.source.SourceConfig
 import com.google.common.util.concurrent.ListenableFuture
@@ -122,6 +123,7 @@ class MainActivity : ComponentActivity() {
     private var local: Set<String> = emptySet()
     private var loadId = 0
     private var info: InfoDialog? = null
+    private var folderStats: FolderStatsDialog? = null
     private val adapter = EntryAdapter()
     private val tabs = mutableMapOf<Where, TextView>()
 
@@ -141,6 +143,19 @@ class MainActivity : ComponentActivity() {
         Folder.DOWNLOADS.save(this, uri)
         Toast.makeText(this, getString(R.string.dl_where, downloadsPath()), Toast.LENGTH_LONG).show()
         if (waiting != null) startDownload(waiting) else refreshLocal()
+    }
+
+    /** Table of a folder waiting for the place chosen in the system picker. */
+    private var waitingCsv: String? = null
+
+    private val saveCsv = registerForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        val csv = waitingCsv
+        waitingCsv = null
+        if (uri == null) return@registerForActivityResult
+        val saved = csv != null && runCatching {
+            (contentResolver.openOutputStream(uri) ?: error("no stream")).use { it.write(csv.toByteArray()) }
+        }.isSuccess
+        Toast.makeText(this, if (saved) R.string.stats_saved else R.string.stats_not_saved, Toast.LENGTH_SHORT).show()
     }
 
     private val downloadsChanged: () -> Unit = { main.post { refreshLocal() } }
@@ -349,6 +364,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         info?.dismiss()
+        folderStats?.dismiss()
         io.shutdownNow()
         super.onDestroy()
     }
@@ -376,11 +392,13 @@ class MainActivity : ComponentActivity() {
             menuInflater.inflate(R.menu.main, menu)
             menu.findItem(R.id.action_download_folder).isVisible =
                 where == Where.REMOTE && (content.tracks.isNotEmpty() || content.folders.isNotEmpty())
+            menu.findItem(R.id.action_folder_stats).isVisible = config != null && content.tracks.isNotEmpty()
             setOnMenuItemClickListener {
                 when (it.itemId) {
                     R.id.action_refresh -> load()
                     R.id.action_download_folder ->
                         download(content.tracks.map { t -> t.key } + content.folders.map { f -> f.prefix })
+                    R.id.action_folder_stats -> folderStats(titleView.text.toString(), content.tracks)
                     R.id.action_phone_folder -> folderDialog(Folder.PHONE)
                     R.id.action_downloads_folder -> folderDialog(Folder.DOWNLOADS)
                     R.id.action_eq -> EqDialog(this@MainActivity).show()
@@ -575,7 +593,8 @@ class MainActivity : ComponentActivity() {
         load()
     }
 
-    /** Menu of a row: queue, download (or remove the download) and info of a track; download of a folder. */
+    /** Menu of a row: queue, download (or remove the download) and info of a track; download and
+     * statistics of a folder. */
     private fun itemMenu(anchor: View, item: Any): Boolean {
         val cfg = config ?: return false
         val actions = mutableListOf<Pair<String, () -> Unit>>()
@@ -608,6 +627,7 @@ class MainActivity : ComponentActivity() {
             actions.add(1, getString(R.string.queue_add) to { enqueue(item, next = false) })
             actions += getString(R.string.info) to { showInfo(item) }
         }
+        if (item is Library.Folder) actions += getString(R.string.stats_folder) to { folderStats(item) }
         if (actions.isEmpty()) return false
         PopupMenu(this, anchor).apply {
             actions.forEachIndexed { i, (title, _) -> menu.add(0, i, i, title) }
@@ -621,9 +641,42 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Name, tags and format of a track, and its loudness on request. */
-    private fun showInfo(track: Library.Track) {
+    private fun showInfo(track: Library.Track, onMeasured: () -> Unit = {}) {
+        val cfg = config ?: return
         info?.dismiss()
-        info = InfoDialog(this, track, MediaIds.of(where, track.key)).also { it.show() }
+        info = InfoDialog(this, track, MediaIds.of(where, track.key), StatsStore(this, cfg.id), onMeasured).also { it.show() }
+    }
+
+    /** Statistics of a folder of the list, which has to be read first. */
+    private fun folderStats(folder: Library.Folder) {
+        val cfg = config ?: return
+        io.execute {
+            val result = runCatching { Library.content(folder.prefix, cfg.client().list(folder.prefix)).tracks }
+            runOnUiThread {
+                if (isDestroyed || config != cfg) return@runOnUiThread
+                result.onSuccess { folderStats(folder.name, it) }
+                    .onFailure { Toast.makeText(this, describe(it), Toast.LENGTH_LONG).show() }
+            }
+        }
+    }
+
+    private fun folderStats(name: String, tracks: List<Library.Track>) {
+        val cfg = config ?: return
+        if (tracks.isEmpty()) {
+            Toast.makeText(this, R.string.stats_no_tracks, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val w = where
+        folderStats?.dismiss()
+        folderStats = FolderStatsDialog(
+            this, name, tracks, StatsStore(this, cfg.id),
+            mediaId = { MediaIds.of(w, it.key) },
+            openInfo = { track, onMeasured -> showInfo(track, onMeasured) },
+            export = { fileName, csv ->
+                waitingCsv = csv
+                saveCsv.launch(fileName)
+            },
+        ).also { it.show() }
     }
 
     /** «Play next» (after the track playing) or «Add to queue» (at the end). */

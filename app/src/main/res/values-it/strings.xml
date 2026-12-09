@@ -295,4 +295,26 @@ AndroidX Media3 (ExoPlayer), Core, Activity e RecyclerView; OkHttp; icone Materi
     <string name="tag_composer">Compositore</string>
     <string name="tag_comment">Commento</string>
     <string name="tag_cover">Copertina</string>
+
+    <!-- Statistics of a folder (FolderStatsDialog) and level on streaming -->
+    <string name="info_calculate_again">Calcola di nuovo</string>
+    <string name="info_streaming">Streaming (−14 LUFS)</string>
+    <string name="info_streaming_down">Abbassato di %1$s dB</string>
+    <string name="info_streaming_up">%1$s dB sotto, non abbassato</string>
+    <string name="info_streaming_same">Invariato</string>
+    <string name="stats_this_folder">Statistiche di questa cartella</string>
+    <string name="stats_folder">Statistiche della cartella</string>
+    <string name="stats_track">Brano</string>
+    <string name="stats_peak_short">Picco</string>
+    <string name="stats_calculate_all">Calcola</string>
+    <string name="stats_stop">Ferma</string>
+    <string name="stats_export">Esporta CSV</string>
+    <string name="stats_measured">Brani misurati: %1$d di %2$d</string>
+    <string name="stats_loudness">LUFS-I: da %1$s a %2$s</string>
+    <string name="stats_peak">True peak più alto: %1$s dBTP</string>
+    <string name="stats_to_read">Ancora da leggere: %1$d (%2$s).</string>
+    <string name="stats_failed">errore</string>
+    <string name="stats_no_tracks">Nessun brano direttamente in questa cartella.</string>
+    <string name="stats_saved">Salvato.</string>
+    <string name="stats_not_saved">Non è stato possibile salvare il file.</string>
 </resources>

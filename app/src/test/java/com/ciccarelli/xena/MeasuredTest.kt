@@ -1,0 +1,56 @@
+/*
+ * Xena: Android music player for S3 and WebDAV.
+ * Copyright (C) 2026 Elnath Project. GPL-3.0-or-later: see the LICENSE file.
+ */
+package com.ciccarelli.xena
+
+import com.ciccarelli.xena.info.Measured
+import com.ciccarelli.xena.info.Stats
+import com.ciccarelli.xena.info.StatsCsv
+import com.ciccarelli.xena.info.Streaming
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+/** Saved statistics, the level on streaming services and the CSV table. */
+class MeasuredTest {
+    private val silence = Double.NEGATIVE_INFINITY
+    private val track = Measured(Stats(-0.31, -14.62, -8.04, -9.55, -11.96, 6.9), 219_000_000)
+    private val click = Measured(Stats(-3.0, -20.0, null, null, null, null), 200_000)
+    private val empty = Measured(Stats(silence, silence, silence, silence, silence, 0.0), 4_000_000)
+
+    @Test
+    fun savedAndReadBack() {
+        for (m in listOf(track, click, empty)) assertEquals(m, Measured.decode(m.encode()))
+        for (bad in listOf("", "1", "2 " + track.encode().substringAfter(' '), track.encode() + " 3", "1 a b c d e f g")) {
+            assertNull(bad, Measured.decode(bad))
+        }
+    }
+
+    @Test
+    fun levelOnStreaming() {
+        fun at(lufs: Double?) = Streaming.offset(track.stats.copy(integrated = lufs))
+        // from the value as shown, with one decimal
+        assertEquals(-2.0, at(-11.96)!!, 1e-9)
+        assertEquals(3.2, at(-17.2)!!, 1e-9)
+        assertEquals("0.0", at(-13.96).toString())
+        assertNull(at(null))
+        assertNull(at(silence))
+    }
+
+    @Test
+    fun csvTable() {
+        val csv = StatsCsv.of(listOf("01 - \"Caf\u00e9\", live.flac" to track, "click.wav" to click, "silence.wav" to empty, "new.mp3" to null))
+        assertEquals(
+            listOf(
+                "\ufefffile,duration_s,true_peak_dbtp,rms_dbfs,lufs_m_max,lufs_s_max,lufs_i,lra_lu,offset_to_-14_lufs_db",
+                "\"01 - \"\"Caf\u00e9\"\", live.flac\",219.0,-0.3,-14.6,-8.0,-9.6,-12.0,6.9,-2.0",
+                "\"click.wav\",0.2,-3.0,-20.0,,,,,",
+                "\"silence.wav\",4.0,-inf,-inf,-inf,-inf,-inf,0.0,",
+                "\"new.mp3\",,,,,,,,",
+                "",
+            ),
+            csv.split("\r\n"),
+        )
+    }
+}

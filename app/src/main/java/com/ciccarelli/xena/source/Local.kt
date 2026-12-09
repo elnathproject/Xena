@@ -171,7 +171,7 @@ class PhoneSource(private val resolver: ContentResolver, private val tree: Uri) 
 
     private fun children(parentId: String, prefix: String): Listing {
         val uri = DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId)
-        val columns = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE, Document.COLUMN_SIZE)
+        val columns = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE, Document.COLUMN_SIZE, Document.COLUMN_LAST_MODIFIED)
         val folders = mutableListOf<String>()
         val files = mutableListOf<RemoteFile>()
         try {
@@ -187,7 +187,7 @@ class PhoneSource(private val resolver: ContentResolver, private val tree: Uri) 
                     } else {
                         val k = prefix + name
                         ids[cacheKey(k)] = id
-                        files += RemoteFile(k, if (c.isNull(3)) 0L else c.getLong(3))
+                        files += RemoteFile(k, if (c.isNull(3)) 0L else c.getLong(3), if (c.isNull(4)) "" else c.getLong(4).toString())
                     }
                 }
             } ?: throw SourceException(Problem.LOCAL_ACCESS)

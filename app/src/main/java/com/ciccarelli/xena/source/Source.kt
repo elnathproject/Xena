@@ -7,8 +7,11 @@ package com.ciccarelli.xena.source
 import com.ciccarelli.xena.net.PersonalCert
 import java.io.IOException
 
-/** A file of a remote folder: key relative to the root of the source («A/B/01.mp3») and size. */
-data class RemoteFile(val key: String, val size: Long)
+/**
+ * A file of a remote folder: key relative to the root of the source («A/B/01.mp3»), size and date
+ * of the last change as the source writes it (only compared, never read as a date; empty if unknown).
+ */
+data class RemoteFile(val key: String, val size: Long, val modified: String = "")
 
 /**
  * Content of a folder: subfolders as prefixes with the trailing slash («A/B/») and files.
