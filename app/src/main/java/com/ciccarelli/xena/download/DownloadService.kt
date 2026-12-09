@@ -27,6 +27,7 @@ import com.ciccarelli.xena.R
 import com.ciccarelli.xena.data.ConfigStore
 import com.ciccarelli.xena.data.Library
 import com.ciccarelli.xena.data.LocalPaths
+import com.ciccarelli.xena.net.PinnedTrust
 import com.ciccarelli.xena.source.MusicSource
 import com.ciccarelli.xena.source.PhoneSource
 import com.ciccarelli.xena.ui.MainActivity
@@ -98,7 +99,7 @@ class DownloadService : Service() {
             try {
                 if (cfg == null || client == null) throw IOException("no server")
                 if (phone == null) throw IOException("no folder of the phone")
-                if (key.endsWith("/")) expand(client, key) else fetch(cfg.label, client, phone, key)
+                if (key.endsWith("/")) expand(client, key) else fetch(cfg.label, PinnedTrust.of(cfg), client, phone, key)
             } catch (e: Exception) {
                 if (!cancelled) failed++
             } finally {
@@ -122,7 +123,7 @@ class DownloadService : Service() {
         post(progress(0, 0))
     }
 
-    private fun fetch(label: String, client: MusicSource, phone: PhoneSource, key: String) {
+    private fun fetch(label: String, trust: PinnedTrust, client: MusicSource, phone: PhoneSource, key: String) {
         current = Library.title(key.substringAfterLast('/'))
         val path = Downloads.path(label, key)
         if (phone.find(path) != null) {
@@ -137,6 +138,7 @@ class DownloadService : Service() {
             ?: throw IOException("cannot create the file")
         val p = client.playable(key)
         val conn = URL(p.url).openConnection() as HttpURLConnection
+        trust.apply(conn) // the personal certificate of the server, on this connection only
         try {
             conn.connectTimeout = 15_000
             conn.readTimeout = 30_000

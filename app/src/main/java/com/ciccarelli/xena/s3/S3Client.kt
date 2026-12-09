@@ -4,6 +4,10 @@
  */
 package com.ciccarelli.xena.s3
 
+import com.ciccarelli.xena.net.PersonalCert
+import com.ciccarelli.xena.net.PinnedTrust
+import com.ciccarelli.xena.net.normHost
+import com.ciccarelli.xena.net.tlsProblem
 import com.ciccarelli.xena.source.Listing
 import com.ciccarelli.xena.source.MusicSource
 import com.ciccarelli.xena.source.Playable
@@ -17,6 +21,7 @@ import java.io.IOException
 import java.net.ConnectException
 import java.net.HttpURLConnection
 import java.net.SocketTimeoutException
+import java.net.URI
 import java.net.URL
 import java.net.UnknownHostException
 import java.time.Instant
@@ -34,10 +39,27 @@ data class S3Config(
     val accessKey: String,
     val secretKey: String,
     val virtualHost: Boolean = false,
+    override val personalCert: PersonalCert = PersonalCert.OFF,
 ) : SourceConfig {
     /** Host without scheme or trailing slash: «https://s3.example.com/» becomes «s3.example.com». */
     val host: String
         get() = endpoint.trim().removePrefix("https://").removePrefix("http://").trimEnd('/')
+
+    /** Host name of the endpoint, without the port. */
+    val hostName: String
+        get() = runCatching { URI("https://$host").host }.getOrNull() ?: host.substringBefore(':')
+
+    /** Port of the endpoint, 443 when it has none. */
+    val port: Int
+        get() = runCatching { URI("https://$host").port }.getOrNull()?.takeIf { it > 0 } ?: 443
+
+    /** Host of the requests for the objects: «bucket.endpoint» with virtual-host addresses. */
+    val objectHost: String
+        get() = if (virtualHost) "$bucket.$hostName" else hostName
+
+    /** The endpoint (ListBuckets always goes there) and, with virtual-host addresses, «bucket.endpoint». */
+    override val certHosts: Set<String>
+        get() = if (hostName.isEmpty()) emptySet() else setOf(normHost(hostName), normHost(objectHost))
 
     /** Starting folder as an S3 prefix: empty or «folder/subfolder/». */
     override val root: String
@@ -52,7 +74,7 @@ data class S3Config(
     override fun client() = S3Client(this)
 
     override fun toString() =
-        "S3Config(endpoint=$endpoint, region=$region, bucket=$bucket, rootPrefix=$rootPrefix, virtualHost=$virtualHost)"
+        "S3Config(endpoint=$endpoint, region=$region, bucket=$bucket, rootPrefix=$rootPrefix, virtualHost=$virtualHost, personalCert=$personalCert)"
 }
 
 /** S3 error, with the error code returned by the server (for example «AccessDenied»). */
@@ -70,6 +92,8 @@ class S3Client(
     private val cfg: S3Config,
     private val clock: () -> Instant = { Instant.now() },
 ) : MusicSource {
+    private val trust = PinnedTrust.of(cfg)
+
     private val host = if (cfg.virtualHost) "${cfg.bucket}.${cfg.host}" else cfg.host
 
     private fun bucketPath() = if (cfg.virtualHost) "/" else "/" + SigV4.uriEncode(cfg.bucket)
@@ -128,6 +152,7 @@ class S3Client(
 
     private fun get(url: String): ByteArray {
         val conn = URL(url).openConnection() as HttpURLConnection
+        trust.apply(conn)
         conn.connectTimeout = 15_000
         conn.readTimeout = 30_000
         try {
@@ -148,7 +173,7 @@ class S3Client(
         } catch (e: SocketTimeoutException) {
             throw S3Exception(Problem.TIMEOUT, cfg.host)
         } catch (e: SSLException) {
-            throw S3Exception(Problem.TLS, cfg.host)
+            throw tlsProblem(e, cfg.hostName)
         } catch (e: IOException) {
             throw S3Exception(Problem.NETWORK, e.javaClass.simpleName)
         } finally {

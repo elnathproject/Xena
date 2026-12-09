@@ -16,8 +16,8 @@ android {
         applicationId = "com.ciccarelli.xena"
         minSdk = 26
         targetSdk = 34
-        versionCode = 12
-        versionName = "0.7.0"
+        versionCode = 13
+        versionName = "0.8.0"
     }
 
     signingConfigs {
@@ -60,6 +60,8 @@ dependencies {
     implementation("androidx.activity:activity-ktx:1.9.0")
     implementation("androidx.media3:media3-exoplayer:1.4.1")
     implementation("androidx.media3:media3-session:1.4.1")
+    // Playback over the OkHttp client of the app, which applies the personal certificate. Apache-2.0.
+    implementation("androidx.media3:media3-datasource-okhttp:1.4.1")
     // The queue: rows moved by dragging and removed by swiping (ItemTouchHelper). Apache-2.0.
     implementation("androidx.recyclerview:recyclerview:1.3.2")
     // PROPFIND for WebDAV: Android's HttpURLConnection refuses methods it does not know. Apache-2.0.

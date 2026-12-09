@@ -4,6 +4,7 @@
  */
 package com.ciccarelli.xena.source
 
+import com.ciccarelli.xena.net.PersonalCert
 import java.io.IOException
 
 /** A file of a remote folder: key relative to the root of the source («A/B/01.mp3») and size. */
@@ -28,6 +29,10 @@ enum class Problem {
     UNREACHABLE, // args: host
     TIMEOUT, // args: host
     TLS, // args: host
+    CERT_NOT_SAVED, // args: host (switch on, no personal certificate saved for it)
+    CERT_CHANGED, // args: host, SHA-256 of the certificate the server presents now
+    CERT_EXPIRED, // args: host, last day of validity of the saved certificate
+    CERT_NOT_YET_VALID, // args: host, first day of validity of the saved certificate
     NETWORK, // args: exception name
     UNREADABLE_RESPONSE,
     RESPONSE_TOO_LARGE,
@@ -78,6 +83,12 @@ interface SourceConfig {
 
     /** Identity of the source, to remember the last folder opened. */
     val id: String
+
+    /** The personal certificate of the source (switch and certificate); off for the phone folder. */
+    val personalCert: PersonalCert get() = PersonalCert.OFF
+
+    /** Hosts the personal certificate applies to, without port; empty for the phone folder. */
+    val certHosts: Set<String> get() = emptySet()
 
     fun client(): MusicSource
 }

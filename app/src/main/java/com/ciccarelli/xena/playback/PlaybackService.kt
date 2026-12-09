@@ -20,7 +20,7 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
-import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.common.Timeline
 import androidx.media3.exoplayer.DefaultLoadControl
@@ -42,12 +42,15 @@ import com.ciccarelli.xena.eq.EqProcessor
 import com.ciccarelli.xena.eq.EqStore
 import com.ciccarelli.xena.formats.AiffExtractor
 import com.ciccarelli.xena.formats.WavPackExtractor
+import com.ciccarelli.xena.net.Net
+import com.ciccarelli.xena.net.PinnedTrust
 import com.ciccarelli.xena.source.PhoneConfig
 import com.ciccarelli.xena.source.Playable
 import com.ciccarelli.xena.ui.MainActivity
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import java.io.IOException
+import okhttp3.Call
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -85,12 +88,18 @@ class PlaybackService : MediaSessionService() {
         if (key == null || key == EqStore.KEY_TEXT) eq.setEq(eqStore.current())
     }
 
+    /**
+     * The trust rule of the server of the last track resolved (personal certificate, if switched on):
+     * set by [playable] just before ExoPlayer opens the address, on the same loading thread.
+     */
+    @Volatile private var trust: PinnedTrust = PinnedTrust.OFF
+
     override fun onCreate() {
         super.onCreate()
-        val http = DefaultHttpDataSource.Factory()
+        // OkHttp, with the client of the app: timeouts of 15 and 30 s, no redirects between https
+        // and http; with a personal certificate the client applies its rule (net/PinnedTrust.kt).
+        val http = OkHttpDataSource.Factory(Call.Factory { request -> Net.client(trust).newCall(request) })
             .setUserAgent("Xena")
-            .setConnectTimeoutMs(15_000)
-            .setReadTimeoutMs(30_000)
         val resolving = ResolvingDataSource.Factory(DefaultDataSource.Factory(this, http)) { spec ->
             if (spec.uri.scheme == SCHEME) {
                 val id = spec.uri.getQueryParameter("id") ?: throw IOException("Track without id")
@@ -197,7 +206,8 @@ class PlaybackService : MediaSessionService() {
     private fun playable(where: Where, key: String): Playable = when (where) {
         Where.REMOTE -> {
             val cfg = ConfigStore(this).load() ?: throw IOException("No settings")
-            Downloads.local(this, cfg.label, key)?.let { Playable(it.toString()) } ?: cfg.client().playable(key)
+            Downloads.local(this, cfg.label, key)?.let { Playable(it.toString()) }
+                ?: cfg.client().playable(key).also { trust = PinnedTrust.of(cfg) }
         }
         Where.PHONE -> (PhoneConfig.load(this) ?: throw IOException("No phone folder")).client().playable(key)
     }

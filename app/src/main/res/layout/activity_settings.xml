@@ -53,6 +53,8 @@
             android:labelFor="@+id/dav_root" android:text="@string/root" />
         <EditText android:id="@+id/dav_root" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:importantForAutofill="no" android:inputType="text" />
+
+        <include android:id="@+id/dav_cert" layout="@layout/cert_box" />
         </LinearLayout>
 
         <LinearLayout
@@ -102,6 +104,8 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/virtual_host" />
+
+        <include android:id="@+id/s3_cert" layout="@layout/cert_box" />
         </LinearLayout>
 
         <TextView

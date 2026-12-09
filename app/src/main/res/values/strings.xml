@@ -59,6 +59,22 @@
     <string name="test">Test the connection</string>
     <string name="save">Save</string>
     <string name="saved">Settings saved.</string>
+    <string name="cert_switch">Trust a personal certificate for this server</string>
+    <string name="cert_explain">For a server of your own with a certificate you made yourself, for example a Raspberry Pi at home. Xena accepts only that certificate, and only for this server: every other connection is checked as usual.</string>
+    <string name="cert_none">No certificate saved yet. Import it from a file, or press Test connection to see the one of the server.</string>
+    <string name="cert_in_use">Certificate of %1$s, SHA-256:\n%2$s</string>
+    <string name="cert_not_saved_yet">Not saved yet: press Save to keep it.</string>
+    <string name="cert_import">Import from file</string>
+    <string name="cert_remove">Remove</string>
+    <string name="cert_need_address">Enter the address of the server first.</string>
+    <string name="cert_unreadable">No certificate in this file (PEM or DER).</string>
+    <string name="cert_imported">Certificate imported. Press Save to keep it.</string>
+    <string name="cert_title_new">Trust this certificate?</string>
+    <string name="cert_title_changed">The certificate of %1$s has changed</string>
+    <string name="cert_details">Server: %1$s\nSubject: %2$s\nIssuer: %3$s\nValid from %4$s to %5$s\n\nSHA-256:\n%6$s\n\nCompare the fingerprint with the one of the certificate on your server before trusting it.</string>
+    <string name="cert_trust">Trust</string>
+    <string name="cert_trusted">Certificate accepted. Press Save to keep it.</string>
+    <string name="cert_probe_failed">Could not read the certificate of %1$s.</string>
 
     <string name="missing_endpoint">The endpoint is missing.</string>
     <string name="missing_region">The region is missing.</string>
@@ -106,6 +122,10 @@
     <string name="err_unreachable">Server unreachable: %1$s. Check the address and the connection.</string>
     <string name="err_timeout">The server %1$s does not answer (timed out).</string>
     <string name="err_tls">Secure connection with %1$s failed.</string>
+    <string name="err_cert_not_saved">%1$s uses a certificate the phone does not recognise, and no personal certificate is saved for it. In the settings, press Test connection to see it and trust it.</string>
+    <string name="err_cert_changed">The certificate of %1$s has changed and is not trusted. New SHA-256 fingerprint: %2$s. To accept it, press Test connection in the settings and confirm.</string>
+    <string name="err_cert_expired">The saved certificate of %1$s expired on %2$s. Renew it on the server, then trust the new one with Test connection.</string>
+    <string name="err_cert_not_yet_valid">The saved certificate of %1$s is valid only from %2$s: check the date of the phone.</string>
     <string name="err_network">Network error (%1$s).</string>
     <string name="err_unreadable_response">Unreadable server response.</string>
     <string name="err_response_too_large">Server response too large.</string>

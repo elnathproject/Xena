@@ -16,6 +16,10 @@ fun Context.describe(e: Throwable): String {
         Problem.UNREACHABLE -> R.string.err_unreachable
         Problem.TIMEOUT -> R.string.err_timeout
         Problem.TLS -> R.string.err_tls
+        Problem.CERT_NOT_SAVED -> R.string.err_cert_not_saved
+        Problem.CERT_CHANGED -> R.string.err_cert_changed
+        Problem.CERT_EXPIRED -> R.string.err_cert_expired
+        Problem.CERT_NOT_YET_VALID -> R.string.err_cert_not_yet_valid
         Problem.NETWORK -> R.string.err_network
         Problem.UNREADABLE_RESPONSE -> R.string.err_unreadable_response
         Problem.RESPONSE_TOO_LARGE -> R.string.err_response_too_large

@@ -8,6 +8,8 @@ import android.app.AlertDialog
 import android.net.Uri
 import android.os.Bundle
 import android.provider.DocumentsContract
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.View
 import android.widget.ArrayAdapter
 import android.widget.AutoCompleteTextView
@@ -15,6 +17,7 @@ import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.RadioGroup
+import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -24,12 +27,19 @@ import com.ciccarelli.xena.data.ConfigStore
 import com.ciccarelli.xena.data.Library
 import com.ciccarelli.xena.data.RcloneConf
 import com.ciccarelli.xena.data.RcloneRemote
+import com.ciccarelli.xena.net.Certs
+import com.ciccarelli.xena.net.PersonalCert
+import com.ciccarelli.xena.net.PinnedCert
+import com.ciccarelli.xena.net.PinnedTrust
 import com.ciccarelli.xena.s3.S3Client
 import com.ciccarelli.xena.s3.S3Config
 import com.ciccarelli.xena.s3.S3Exception
+import com.ciccarelli.xena.source.Problem
 import com.ciccarelli.xena.source.SourceConfig
+import com.ciccarelli.xena.source.SourceException
 import com.ciccarelli.xena.webdav.WebDavConfig
 import java.io.IOException
+import java.security.cert.X509Certificate
 import java.util.concurrent.Executors
 
 /** Access details for S3 or WebDAV: typed in or imported from rclone.conf. */
@@ -49,8 +59,32 @@ class SettingsActivity : ComponentActivity() {
     private lateinit var result: TextView
     private val io = Executors.newSingleThreadExecutor()
 
+    /** The personal-certificate box of a group (layout cert_box.xml). */
+    private class CertBox(root: View) {
+        val toggle: Switch = root.findViewById(R.id.cert_switch)
+        val details: View = root.findViewById(R.id.cert_details)
+        val status: TextView = root.findViewById(R.id.cert_status)
+        val importButton: Button = root.findViewById(R.id.cert_import)
+        val remove: Button = root.findViewById(R.id.cert_remove)
+    }
+
+    private lateinit var s3Box: CertBox
+    private lateinit var davBox: CertBox
+
+    // The certificate of each source as edited here (with the host it belongs to), and as saved.
+    // The one edited here is written only by Save: leaving the settings without saving drops it.
+    private var s3Cert = PersonalCert.OFF
+    private var davCert = PersonalCert.OFF
+    private var s3Saved = PersonalCert.OFF
+    private var davSaved = PersonalCert.OFF
+    private var importForWebDav = false
+
     private val pickConf = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) importConf(uri)
+    }
+
+    private val pickCert = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) importCert(uri)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -69,10 +103,18 @@ class SettingsActivity : ComponentActivity() {
         davRoot = findViewById(R.id.dav_root)
         sourceType = findViewById(R.id.source_type)
         result = findViewById(R.id.result)
+        s3Box = CertBox(findViewById(R.id.s3_cert))
+        davBox = CertBox(findViewById(R.id.dav_cert))
         sourceType.setOnCheckedChangeListener { _, _ -> showGroup() }
 
+        val store = ConfigStore(this)
+        s3Saved = store.loadS3()?.personalCert ?: PersonalCert.OFF
+        davSaved = store.loadWebDav()?.personalCert ?: PersonalCert.OFF
         if (savedInstanceState == null) {
-            val store = ConfigStore(this)
+            s3Cert = s3Saved
+            davCert = davSaved
+            s3Box.toggle.isChecked = s3Saved.enabled
+            davBox.toggle.isChecked = davSaved.enabled
             val c = store.loadS3()
             endpoint.setText(c?.endpoint.orEmpty())
             region.setText(c?.region.orEmpty())
@@ -87,8 +129,12 @@ class SettingsActivity : ComponentActivity() {
             davPassword.setText(d?.password.orEmpty())
             davRoot.setText(d?.rootPrefix.orEmpty())
             sourceType.check(if (store.activeType() == ConfigStore.TYPE_WEBDAV) R.id.type_webdav else R.id.type_s3)
+        } else {
+            s3Cert = restoreCert(savedInstanceState, "s3")
+            davCert = restoreCert(savedInstanceState, "dav")
         }
         showGroup()
+        setUpCertBoxes()
 
         findViewById<Button>(R.id.import_conf).setOnClickListener { pickConf.launch(arrayOf("*/*")) }
         findViewById<Button>(R.id.fetch_buckets).setOnClickListener { fetchBuckets() }
@@ -100,6 +146,159 @@ class SettingsActivity : ComponentActivity() {
     override fun onDestroy() {
         io.shutdownNow()
         super.onDestroy()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        saveCert(outState, "s3", s3Cert.copy(enabled = s3Box.toggle.isChecked))
+        saveCert(outState, "dav", davCert.copy(enabled = davBox.toggle.isChecked))
+    }
+
+    private fun saveCert(b: Bundle, p: String, c: PersonalCert) {
+        b.putBoolean("${p}CertOn", c.enabled)
+        c.cert?.let { b.putByteArray("${p}Cert", it.der) }
+        b.putString("${p}CertHost", c.host)
+    }
+
+    private fun restoreCert(b: Bundle, p: String): PersonalCert {
+        val cert = b.getByteArray("${p}Cert")?.let { runCatching { PinnedCert(it) }.getOrNull() }
+        val c = PersonalCert(b.getBoolean("${p}CertOn"), cert, b.getString("${p}CertHost").orEmpty())
+        (if (p == "s3") s3Box else davBox).toggle.isChecked = c.enabled
+        return c
+    }
+
+    /**
+     * The two boxes of the personal certificate. The two switches have the same id (one layout
+     * included twice), so Android does not save their state: onSaveInstanceState does.
+     */
+    private fun setUpCertBoxes() {
+        for (box in listOf(s3Box, davBox)) {
+            box.toggle.isSaveEnabled = false
+            box.toggle.setOnCheckedChangeListener { _, _ -> showCerts() }
+        }
+        s3Box.importButton.setOnClickListener { pickCertFor(webDav = false) }
+        davBox.importButton.setOnClickListener { pickCertFor(webDav = true) }
+        s3Box.remove.setOnClickListener { s3Cert = s3Cert.copy(cert = null, host = ""); showCerts() }
+        davBox.remove.setOnClickListener { davCert = davCert.copy(cert = null, host = ""); showCerts() }
+        // a certificate belongs to an address: changing it shows that none is saved for the new one
+        val watcher = object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) = showCerts()
+        }
+        endpoint.addTextChangedListener(watcher)
+        bucket.addTextChangedListener(watcher)
+        davUrl.addTextChangedListener(watcher)
+        virtualHost.setOnCheckedChangeListener { _, _ -> showCerts() }
+        showCerts()
+    }
+
+    private fun showCerts() {
+        showCert(s3Box, currentS3(), s3Saved)
+        showCert(davBox, currentWebDav(), davSaved)
+    }
+
+    private fun showCert(box: CertBox, c: SourceConfig, saved: PersonalCert) {
+        box.details.visibility = if (box.toggle.isChecked) View.VISIBLE else View.GONE
+        val pc = c.personalCert
+        val cert = pc.certFor(c.certHosts)
+        box.remove.isEnabled = cert != null
+        box.status.text = if (cert == null) {
+            getString(R.string.cert_none)
+        } else {
+            val text = getString(R.string.cert_in_use, pc.host, cert.fingerprint)
+            if (saved.enabled && saved.certFor(c.certHosts) == cert) text else text + "\n" + getString(R.string.cert_not_saved_yet)
+        }
+    }
+
+    private fun pickCertFor(webDav: Boolean) {
+        val c = if (webDav) currentWebDav() else currentS3()
+        if (c.certHosts.isEmpty()) {
+            result.text = getString(R.string.cert_need_address)
+            return
+        }
+        importForWebDav = webDav
+        pickCert.launch(arrayOf("*/*")) // .crt, .pem and .der have no reliable MIME type
+    }
+
+    /** A certificate file chosen by the user: PEM or DER, the first certificate of a chain. */
+    private fun importCert(uri: Uri) {
+        val cert = try {
+            val bytes = contentResolver.openInputStream(uri)?.use { input ->
+                val out = java.io.ByteArrayOutputStream()
+                val buf = ByteArray(16 * 1024)
+                while (true) {
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    out.write(buf, 0, n)
+                    if (out.size() > 1024 * 1024) throw IOException("too large") // no certificate is this big
+                }
+                out.toByteArray()
+            } ?: throw IOException("No input stream")
+            PinnedCert.of(Certs.read(bytes))
+        } catch (e: Exception) {
+            result.text = getString(R.string.cert_unreadable)
+            return
+        }
+        if (importForWebDav) {
+            davCert = PersonalCert(true, cert, currentWebDav().host)
+        } else {
+            s3Cert = PersonalCert(true, cert, currentS3().hostName)
+        }
+        result.text = getString(R.string.cert_imported)
+        showCerts()
+    }
+
+    /**
+     * «Trust on first connection»: the server presented a certificate the phone does not recognise
+     * (or a different one from the saved certificate). Its certificate is read with a handshake only,
+     * then shown; it is kept, until Save, only if the user confirms.
+     */
+    private fun offerCert(c: SourceConfig, e: SourceException) {
+        val host = e.args.firstOrNull() ?: return
+        val port = when (c) {
+            is S3Config -> c.port
+            is WebDavConfig -> c.port
+            else -> return
+        }
+        io.execute {
+            val leaf = try {
+                PinnedTrust.probe(host, port).first()
+            } catch (x: Exception) {
+                null
+            }
+            runOnUiThread {
+                if (isFinishing) return@runOnUiThread
+                if (leaf == null) {
+                    result.text = describe(e) + "\n" + getString(R.string.cert_probe_failed, host)
+                } else {
+                    showCertDialog(c, e, host, leaf)
+                }
+            }
+        }
+    }
+
+    private fun showCertDialog(c: SourceConfig, e: SourceException, host: String, leaf: X509Certificate) {
+        val pinned = PinnedCert.of(leaf)
+        val changed = e.problem == Problem.CERT_CHANGED
+        AlertDialog.Builder(this)
+            .setTitle(if (changed) getString(R.string.cert_title_changed, host) else getString(R.string.cert_title_new))
+            .setMessage(
+                getString(
+                    R.string.cert_details, host, leaf.subjectX500Principal.name, leaf.issuerX500Principal.name,
+                    Certs.day(leaf.notBefore), Certs.day(leaf.notAfter), pinned.fingerprint,
+                ),
+            )
+            .setPositiveButton(R.string.cert_trust) { _, _ ->
+                val pc = PersonalCert(true, pinned, host)
+                if (c is WebDavConfig) davCert = pc else s3Cert = pc
+                showCerts()
+                result.text = getString(R.string.cert_trusted)
+                test()
+            }
+            .setNegativeButton(R.string.cancel) { _, _ -> result.text = describe(e) }
+            .setOnCancelListener { result.text = describe(e) }
+            .show()
     }
 
     private val isWebDav get() = sourceType.checkedRadioButtonId == R.id.type_webdav
@@ -116,6 +315,7 @@ class SettingsActivity : ComponentActivity() {
         user = davUser.text.toString().trim(),
         password = davPassword.text.toString(),
         rootPrefix = davRoot.text.toString().trim(),
+        personalCert = davCert.copy(enabled = davBox.toggle.isChecked),
     )
 
     private fun currentS3() = S3Config(
@@ -126,6 +326,7 @@ class SettingsActivity : ComponentActivity() {
         accessKey = accessKey.text.toString().trim(),
         secretKey = secretKey.text.toString().trim(),
         virtualHost = virtualHost.isChecked,
+        personalCert = s3Cert.copy(enabled = s3Box.toggle.isChecked),
     )
 
     /** Message about the first empty required field, or null. */
@@ -164,6 +365,11 @@ class SettingsActivity : ComponentActivity() {
                     resources.getQuantityString(R.plurals.test_ok, n, n)
                 }
             } catch (e: IOException) {
+                // with the switch on, a certificate not saved yet or changed can be seen and trusted here
+                if (e is SourceException && (e.problem == Problem.CERT_NOT_SAVED || e.problem == Problem.CERT_CHANGED)) {
+                    runOnUiThread { offerCert(c, e) }
+                    return@execute
+                }
                 describe(e)
             }
             runOnUiThread { result.text = msg }

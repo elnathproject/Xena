@@ -4,6 +4,11 @@
  */
 package com.ciccarelli.xena.webdav
 
+import com.ciccarelli.xena.net.Net
+import com.ciccarelli.xena.net.PersonalCert
+import com.ciccarelli.xena.net.PinnedTrust
+import com.ciccarelli.xena.net.normHost
+import com.ciccarelli.xena.net.tlsProblem
 import com.ciccarelli.xena.s3.SigV4
 import com.ciccarelli.xena.source.Listing
 import com.ciccarelli.xena.source.MusicSource
@@ -20,12 +25,10 @@ import java.net.ConnectException
 import java.net.SocketTimeoutException
 import java.net.URI
 import java.net.UnknownHostException
-import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLException
 import javax.xml.parsers.DocumentBuilderFactory
 import okhttp3.Credentials
 import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.w3c.dom.Element
@@ -41,6 +44,7 @@ data class WebDavConfig(
     val user: String,
     val password: String,
     val rootPrefix: String,
+    override val personalCert: PersonalCert = PersonalCert.OFF,
 ) : SourceConfig {
     /** Address with scheme and trailing slash; without a scheme, https is assumed. */
     val baseUrl: String
@@ -48,6 +52,13 @@ data class WebDavConfig(
 
     val host: String
         get() = runCatching { URI(baseUrl).host }.getOrNull().orEmpty()
+
+    /** Port of the address, 443 when it has none. */
+    val port: Int
+        get() = runCatching { URI(baseUrl).port }.getOrNull()?.takeIf { it > 0 } ?: 443
+
+    override val certHosts: Set<String>
+        get() = if (host.isEmpty()) emptySet() else setOf(normHost(host))
 
     val isHttps: Boolean
         get() = baseUrl.startsWith("https://", ignoreCase = true)
@@ -63,10 +74,13 @@ data class WebDavConfig(
 
     override fun client() = WebDavClient(this)
 
-    override fun toString() = "WebDavConfig(url=$url, user=$user, rootPrefix=$rootPrefix)"
+    override fun toString() = "WebDavConfig(url=$url, user=$user, rootPrefix=$rootPrefix, personalCert=$personalCert)"
 }
 
 class WebDavClient(private val cfg: WebDavConfig) : MusicSource {
+    /** The client with the trust rule of this source (the shared client when the switch is off). */
+    private val http = Net.client(PinnedTrust.of(cfg))
+
     private val auth = if (cfg.user.isEmpty() && cfg.password.isEmpty()) null
     else Credentials.basic(cfg.user, cfg.password, Charsets.UTF_8)
 
@@ -116,7 +130,7 @@ class WebDavClient(private val cfg: WebDavConfig) : MusicSource {
         } catch (e: SocketTimeoutException) {
             throw SourceException(Problem.TIMEOUT, cfg.host)
         } catch (e: SSLException) {
-            throw SourceException(Problem.TLS, cfg.host)
+            throw tlsProblem(e, cfg.host)
         } catch (e: IOException) {
             throw SourceException(Problem.NETWORK, e.javaClass.simpleName)
         } catch (e: IllegalArgumentException) {
@@ -144,15 +158,6 @@ class WebDavClient(private val cfg: WebDavConfig) : MusicSource {
 
         private const val PROPFIND_BODY = """<?xml version="1.0" encoding="utf-8"?>
 <d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/><d:getcontentlength/></d:prop></d:propfind>"""
-
-        /** One client for the whole app: connections are reused. Redirects keep PROPFIND. */
-        private val http: OkHttpClient by lazy {
-            OkHttpClient.Builder()
-                .connectTimeout(15, TimeUnit.SECONDS)
-                .readTimeout(30, TimeUnit.SECONDS)
-                .followSslRedirects(false) // no redirects between https and http
-                .build()
-        }
 
         /** Decodes «%xx» as UTF-8, leaving «+» as it is (in paths it is not a space). */
         fun percentDecode(s: String): String {

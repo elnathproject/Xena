@@ -24,11 +24,12 @@ There was no free and open-source Android music player that talks to S3 directly
 
 The albums are invented: tones with generated cover art, served by a local WebDAV test server. The images are made by the manual workflow `screenshots.yml` on an Android emulator (`tools/screenshots/`).
 
-## Features (version 0.7.0)
+## Features (version 0.8.0)
 
 - **Two kinds of source,** chosen at the top of the settings; both stay saved and switching back and forth needs no retyping:
   - **S3:** endpoint, region, bucket, starting folder, access key and secret key. The bucket can be picked from a drop-down list fetched from the server (`ListBuckets`, run automatically after an import) or typed in by hand when the keys are not allowed to list buckets.
   - **WebDAV:** address of the WebDAV folder (HTTPS only), user name, password and starting folder. For Nextcloud the address is `https://<server>/remote.php/dav/files/<user>/`.
+- **Personal certificate:** for a server of your own with a certificate you made yourself (for example a Raspberry Pi at home), a switch in the settings of S3 and of WebDAV, off by default, lets Xena trust that one certificate for that one server. Import it from a `.crt`, `.pem` or `.der` file, or press **Test connection**: Xena shows the certificate the server presents (host, subject, issuer, dates, SHA-256 fingerprint) and keeps it only if you confirm, when you press **Save**. See [Using a self-signed certificate](#using-a-self-signed-certificate).
 - **Import from `rclone.conf`:** sections with `type = s3` or `type = webdav` (the WebDAV password, which rclone stores obscured, is decoded). After an import the app offers to delete the file, which holds the credentials almost in clear text. A button tests the connection.
 - **Two places for the music,** at the top of the screen: **Server** (the S3 bucket or WebDAV server) and **Phone** (a folder of the phone or of the SD card, for example Music, chosen with the system picker). On the first start Xena asks where the music is; then it remembers the last view and the last folder of each.
 - **Formats:** mp3, flac, ogg (Vorbis, Opus), m4a and aac, wav, AIFF and AIFF-C (`.aif`, `.aiff`, `.aifc`: 8 to 32 bits, little-endian `sowt`, float) and WavPack (`.wv`, lossless and lossy; float files are played at 24 bits, multichannel files as their first two channels).
@@ -75,12 +76,27 @@ AutoEq covers headphones and earphones only, not loudspeakers.
 - **WebDAV tracks:** plain HTTPS reads with range requests and Basic authentication. The password travels only in the `Authorization` header added when the track is opened, never in the track URI. Plain `http://` is refused, so the password is never sent in clear text.
 - **SigV4 signing:** a small implementation of its own (`s3/SigV4.kt`) instead of the full AWS SDK, checked in the unit tests against the official AWS test vectors.
 - **Addressing:** path style (`https://endpoint/bucket/key`) by default, virtual-host style as an option. Keys are encoded segment by segment in UTF-8, so names with spaces, accents and apostrophes work.
+- **Personal certificate:** one rule (`net/PinnedTrust.kt`) for the three ways Xena reaches the server: OkHttp for the WebDAV listing and for playback, `HttpsURLConnection` for the S3 requests and the downloads. The system verification comes first; only when it fails, with the switch on and only for the host of the source, the connection is accepted if the certificate presented by the server is the saved one, byte for byte (SHA-256 of the whole certificate), and the saved certificate is still valid. The host name check follows the same rule: the standard check, then the saved certificate for the host of the source only. A different certificate is refused, with its new fingerprint; nothing is updated without a new **Test connection** and a confirmation. The rule is set on each connection, never as the default of the app: AutoEq and any other host keep the system trust only, and a redirect to another host does not carry the personal certificate. With the switch off nothing changes. Since 0.8.0 playback goes through OkHttp: when a server redirects a track to another host, OkHttp does not forward the WebDAV password there.
 - **Credentials:** the S3 keys and the WebDAV password are encrypted with AES-GCM and a key kept in the Android Keystore (`data/ConfigStore.kt`). They never appear in logs, error messages or `toString()`. Android backup is disabled.
 - **Headphone correction:** the list of models is AutoEq's `results/INDEX.md`, saved on the phone and checked at every start with a conditional request (`If-None-Match`): when it has not changed GitHub answers 304 and nothing is downloaded. The chosen profile (`… ParametricEQ.txt`) is saved whole, so the correction works offline. The filters are the biquads of the «Audio EQ Cookbook» (peaking and shelves with Q, as in AutoEq), applied per channel by a Media3 audio processor (`eq/EqProcessor.kt`) on the 16-bit PCM between the decoder and the output, recomputed for the sample rate of each track; the unit tests check their response.
-- **Network and privacy:** the app contacts the configured server (to browse, play and download) and, for the headphone correction, `raw.githubusercontent.com` (the AutoEq list at every start, a profile when one is chosen), always over HTTPS. No analytics, ads or other third-party services.
-- **Dependencies:** AndroidX Media3 (ExoPlayer, MediaSession), AndroidX Core, Activity and RecyclerView, OkHttp, all Apache-2.0. The Java WavPack decoder by Peter McQuillan (BSD license), included in the source. Shuffle, repeat, queue, search and headphone icons from Material Design icons (Apache-2.0). Headphone profiles from AutoEq by Jaakko Pasanen (MIT), downloaded at run time and not included in the app; the measurements come from the sources named next to each model.
+- **Network and privacy:** the app contacts the configured server (to browse, play and download) and, for the headphone correction, `raw.githubusercontent.com` (the AutoEq list at every start, a profile when one is chosen), always over HTTPS; plain `http://` stays refused, also with a personal certificate. The connections to `raw.githubusercontent.com` always use the system trust only. No analytics, ads or other third-party services.
+- **Dependencies:** AndroidX Media3 (ExoPlayer, MediaSession, OkHttp data source), AndroidX Core, Activity and RecyclerView, OkHttp, all Apache-2.0. The Java WavPack decoder by Peter McQuillan (BSD license), included in the source. Shuffle, repeat, queue, search and headphone icons from Material Design icons (Apache-2.0). Headphone profiles from AutoEq by Jaakko Pasanen (MIT), downloaded at run time and not included in the app; the measurements come from the sources named next to each model.
 
 Requires Android 8.0 (API 26) or later.
+
+## Using a self-signed certificate
+
+A server at home (a Raspberry Pi with `rclone serve webdav`, MinIO, Nextcloud…) often has no certificate from a public authority. Make one with the name or the address the phone uses in the SAN field, valid for example two years:
+
+```
+openssl req -x509 -newkey rsa:2048 -nodes -days 730 \
+  -keyout server.key -out server.crt -subj "/CN=raspberrypi.local" \
+  -addext "subjectAltName=DNS:raspberrypi.local,IP:192.168.1.10"
+```
+
+Give `server.crt` and `server.key` to the server (for example `rclone serve webdav --cert server.crt --key server.key …`). In Xena, turn on **Trust a personal certificate for this server**, then either import `server.crt` (copied to the phone; it holds no secret, unlike `server.key`) or press **Test connection** and compare the fingerprint shown with the one of the file (`openssl x509 -in server.crt -noout -fingerprint -sha256`). Then press **Save**.
+
+Xena fixes that single certificate for that single server instead of trusting a certificate authority installed in Android: an authority installed in the phone could vouch for any site, and since Android 7 apps ignore user-installed authorities anyway unless they are built to accept them. A fixed certificate gives nobody else that power. When the certificate expires or is replaced on the server, Xena refuses the new one until you check it with **Test connection** and confirm it.
 
 ## Building
 

@@ -8,6 +8,8 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import com.ciccarelli.xena.net.PersonalCert
+import com.ciccarelli.xena.net.PinnedCert
 import com.ciccarelli.xena.s3.S3Config
 import com.ciccarelli.xena.source.SourceConfig
 import com.ciccarelli.xena.webdav.WebDavConfig
@@ -20,7 +22,9 @@ import javax.crypto.spec.GCMParameterSpec
 /**
  * Settings stored on the phone: one S3 and one WebDAV configuration, plus which one is in use.
  * Access key, secret key and WebDAV password are encrypted with AES-GCM and an Android Keystore key
- * that never leaves the device; the rest is in clear text.
+ * that never leaves the device; the rest is in clear text, the personal certificate of each source
+ * included (a certificate is public).
+ *
  * Written here instead of using androidx.security:security-crypto, which Google has deprecated.
  */
 class ConfigStore(context: Context) {
@@ -43,6 +47,7 @@ class ConfigStore(context: Context) {
             accessKey = access,
             secretKey = secret,
             virtualHost = prefs.getBoolean("virtualHost", false),
+            personalCert = loadCert("s3"),
         )
     }
 
@@ -53,7 +58,31 @@ class ConfigStore(context: Context) {
             user = prefs.getString("davUser", "").orEmpty(),
             password = decrypt(prefs.getString("davPass", null)) ?: return null,
             rootPrefix = prefs.getString("davRoot", "").orEmpty(),
+            personalCert = loadCert("dav"),
         )
+    }
+
+    /** Switch and certificate of a source; a certificate that cannot be read counts as none. */
+    private fun loadCert(p: String): PersonalCert {
+        val cert = prefs.getString("${p}Cert", null)?.let { b64 ->
+            runCatching { PinnedCert(Base64.decode(b64, Base64.NO_WRAP)) }.getOrNull()
+        }
+        return PersonalCert(prefs.getBoolean("${p}CertOn", false), cert, prefs.getString("${p}CertHost", "").orEmpty())
+    }
+
+    /**
+     * Writes the switch; the certificate only if the switch is on and it belongs to the address of
+     * the source. Otherwise it is deleted: switched off, removed, or the address has changed.
+     */
+    private fun putCert(e: android.content.SharedPreferences.Editor, p: String, c: SourceConfig) {
+        val pc = c.personalCert
+        val cert = if (pc.enabled) pc.certFor(c.certHosts) else null
+        e.putBoolean("${p}CertOn", pc.enabled)
+        if (cert != null) {
+            e.putString("${p}Cert", Base64.encodeToString(cert.der, Base64.NO_WRAP)).putString("${p}CertHost", pc.host)
+        } else {
+            e.remove("${p}Cert").remove("${p}CertHost")
+        }
     }
 
     /** Saves the configuration and makes it the one in use; the other one stays saved. */
@@ -72,6 +101,7 @@ class ConfigStore(context: Context) {
             .putString("davUser", c.user.trim())
             .putString("davPass", encrypt(c.password))
             .putString("davRoot", c.rootPrefix.trim())
+            .also { putCert(it, "dav", c) }
             .apply()
     }
 
@@ -85,6 +115,7 @@ class ConfigStore(context: Context) {
             .putString("access", encrypt(c.accessKey.trim()))
             .putString("secret", encrypt(c.secretKey.trim()))
             .putBoolean("virtualHost", c.virtualHost)
+            .also { putCert(it, "s3", c) }
             .apply()
     }
 
