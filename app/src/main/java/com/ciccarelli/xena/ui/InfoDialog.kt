@@ -199,7 +199,8 @@ class InfoDialog(private val activity: Activity, private val track: Library.Trac
         val size = if (i.size > 0) i.size else track.size
         if (size > 0 && i.durationUs > 0) parts += "${Math.round(size * 8_000.0 / i.durationUs)} kbps"
         if (size > 0) parts += Formatter.formatShortFileSize(activity, size)
-        return parts.joinToString(" · ")
+        // no line break between a number and its unit
+        return parts.joinToString(" · ") { it.replace(' ', '\u00a0') }
     }
 
     private fun label(t: Tag): String {
