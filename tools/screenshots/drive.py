@@ -391,7 +391,7 @@ def statistics_picture(out):
     for n, title in enumerate(("Lantern", "Slow Tide", "Glass Garden", "Northern Window"), 1):
         seconds = 219 if n == 3 else 60
         top = (0.5, 0.75, 1, 0.9)[n - 1]
-        a, b, c = (round(seconds * part) for part in (0.14, 0.36, 0.5))
+        a, b, c = (round(seconds * part) for part in (0.22, 0.4, 0.5))
         level = f"volume='{top}*if(lt(t,{a}),0.45,if(lt(t,{b}),0.9,if(lt(t,{c}),0.6,1)))':eval=frame"
         noise = (f"anoisesrc=c=pink:r=48000:a=1:d={seconds}:seed={n}[a];anoisesrc=c=pink:r=48000:a=1:d={seconds}:seed={n + 9}[b];"
                  f"[a][b]amerge=inputs=2,volume=1.1,{level},alimiter=limit=0.8:level=false")
