@@ -4,6 +4,12 @@ An Android music player that streams a personal music collection straight from a
 
 **Headphone correction built in.** Pick your headphones or earphones from about 9000 models and Xena equalizes everything it plays according to the measured response of that model, towards AutoEq's reference target curve. Keep your own headphones as favorites and switch between them with one tap, even offline. The profiles come from [AutoEq](https://github.com/jaakkopasanen/AutoEq) ([autoeq.app](https://autoeq.app/)) by Jaakko Pasanen: an open project that has collected and processed measurements from many independent reviewers (oratory1990, crinacle, Rtings, Innerfidelity and others) and turned them into ready-to-use corrections for thousands of headphones. Xena only reads its published results; all the measuring and fitting work is AutoEq's and its contributors'. See [Headphone correction](#headphone-correction) below.
 
+**Loudness statistics for people who make music.** Press and hold a track, then **Info** → **Calculate statistics**: Xena measures the whole file and gives its **true peak, RMS, LUFS-M, LUFS-S, LUFS-I and LRA**, according to the ITU-R BS.1770-4 and EBU R128 standards. You can check a mix or a master on the phone, right where it is stored (the bucket, the WebDAV server or the phone itself), and compare it with your references, without opening a DAW. Everything is computed on the phone and the file is measured as it is, untouched by the headphone correction. See [Track statistics](#track-statistics) below.
+
+<p>
+  <img src="docs/screenshots/6-statistics.png" width="260" alt="Info of a 24-bit FLAC track: format, tags, true peak, RMS, LUFS-M, LUFS-S, LUFS-I and LRA">
+</p>
+
 License: GPL-3.0-or-later (see `LICENSE`). The interface is in English, with an Italian translation used when the phone is set to Italian (`app/src/main/res/values-it/`).
 
 ## Why
@@ -64,6 +70,8 @@ AutoEq covers headphones and earphones only, not loudspeakers.
 **Credits.** All the profiles are the work of [AutoEq](https://github.com/jaakkopasanen/AutoEq) by Jaakko Pasanen and its contributors (MIT license), built on measurements published by independent reviewers. If the correction is useful to you, the AutoEq project deserves the credit and a star; [autoeq.app](https://autoeq.app/) offers the same profiles for many other equalizers and devices.
 
 ## Track statistics
+
+Useful to whoever mixes or masters music: LUFS-I is the value streaming services use to level the volume of the tracks, true peak tells whether the conversion to a lossy format or to analogue can distort, LRA and the two maximum loudness values describe the dynamics.
 
 | Value | What it is |
 |---|---|

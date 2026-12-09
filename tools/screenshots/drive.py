@@ -378,6 +378,36 @@ def info(out):
     if wrong:
         raise SystemExit("info:\n" + "\n".join(wrong))
     tap(text="cloud.example.com", exact=True)  # back to the root
+    statistics_picture(out)
+
+
+def statistics_picture(out):
+    """The README picture of the statistics: an invented master, noise at the levels of a real one."""
+    folder = "Elm Quartet - Masters"
+    lib = os.path.join(os.environ["RUNNER_TEMP"], "shots", "lib", folder)
+    os.makedirs(lib, exist_ok=True)
+    level = "volume='if(lt(t,30),0.45,if(lt(t,80),0.9,if(lt(t,110),0.6,1)))':eval=frame"
+    for n, title in enumerate(("Lantern", "Slow Tide", "Glass Garden", "Northern Window"), 1):
+        seconds = 219 if n == 3 else 20  # only the third one is measured
+        noise = (f"anoisesrc=c=pink:r=48000:a=1:d={seconds}:seed={n}[a];anoisesrc=c=pink:r=48000:a=1:d={seconds}:seed={n + 9}[b];"
+                 f"[a][b]amerge=inputs=2,volume=1.1,{level},alimiter=limit=0.8:level=false")
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", noise, "-c:a", "flac", "-sample_fmt", "s32",
+                        "-bitexact", "-metadata", f"title={title}", "-metadata", "artist=Elm Quartet", "-metadata", "album=Night Studies",
+                        "-metadata", f"track={n}", "-metadata", "date=2026", "-metadata", "genre=Chamber",
+                        os.path.join(lib, f"{n:02d} - {title}.flac")], check=True)
+    tap(rid="menu")
+    tap(text="Refresh", exact=True)
+    tap(text=folder, exact=True)
+    x, y = find(text="03 - Glass Garden")
+    sh(f"input swipe {x} {y} {x} {y} 900")
+    tap(text="Info", exact=True)
+    start = time.time()
+    tap(rid="info_calculate")
+    find(text="LUFS-I", timeout=240)
+    print(f"statistics of 3:39 at 48 kHz: {time.time() - start:.1f} s", info_rows())
+    shot(out, "6-statistics.png")
+    tap(text="Close", exact=True)
+    tap(text="cloud.example.com", exact=True)
 
 
 def nodes(rid):
