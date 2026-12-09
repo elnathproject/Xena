@@ -43,3 +43,13 @@ fun Context.describeTrack(e: Throwable): String {
         },
     )
 }
+
+/** «3:07», or «1:02:45» past the hour, to the nearest second. */
+fun clock(us: Long): String {
+    val s = Math.round(us / 1e6)
+    return if (s >= 3600) {
+        String.format(Locale.ROOT, "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60)
+    } else {
+        String.format(Locale.ROOT, "%d:%02d", s / 60, s % 60)
+    }
+}

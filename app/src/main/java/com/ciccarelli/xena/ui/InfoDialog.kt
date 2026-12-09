@@ -32,7 +32,6 @@ import com.ciccarelli.xena.info.TrackInfo
 import com.ciccarelli.xena.info.TrackReader
 import com.ciccarelli.xena.playback.TrackSource
 import java.text.NumberFormat
-import java.util.Locale
 import kotlin.concurrent.thread
 
 /**
@@ -107,9 +106,9 @@ class InfoDialog(
     private fun showInfo(i: TrackInfo) {
         status.visibility = View.GONE
         val formatRow = row(rows, getString(R.string.info_format), format(i, i.durationUs))
-        val durationRow = row(rows, getString(R.string.info_duration), if (i.durationUs > 0) time(i.durationUs) else getString(R.string.info_unknown))
+        val durationRow = row(rows, getString(R.string.info_duration), if (i.durationUs > 0) clock(i.durationUs) else getString(R.string.info_unknown))
         exactDuration = { us ->
-            durationRow.text = time(us)
+            durationRow.text = clock(us)
             formatRow.text = format(i, us)
         }
         val rate = if (i.sampleRate > 0) "${number(i.sampleRate / 1000.0, 3)} kHz" else getString(R.string.info_unknown)
@@ -271,15 +270,6 @@ class InfoDialog(
 
     private fun number(v: Double, decimals: Int): String =
         NumberFormat.getInstance().apply { maximumFractionDigits = decimals }.format(v)
-
-    private fun time(us: Long): String {
-        val s = Math.round(us / 1e6)
-        return if (s >= 3600) {
-            String.format(Locale.ROOT, "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60)
-        } else {
-            String.format(Locale.ROOT, "%d:%02d", s / 60, s % 60)
-        }
-    }
 
     private companion object {
         val LOSSLESS = setOf("audio/raw", "audio/flac", "audio/alac")

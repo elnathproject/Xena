@@ -7,6 +7,7 @@ package com.ciccarelli.xena
 import androidx.media3.common.C
 import com.ciccarelli.xena.info.BitDepth
 import com.ciccarelli.xena.info.FileTags
+import com.ciccarelli.xena.info.FlacHeader
 import com.ciccarelli.xena.info.Samples
 import com.ciccarelli.xena.info.Tag
 import com.ciccarelli.xena.info.Tags
@@ -76,6 +77,17 @@ class TrackInfoTest {
         assertEquals(24, BitDepth.of("audio/alac", -1, ByteArray(24).also { it[5] = 24 }))
         assertEquals(16, BitDepth.of("audio/raw", C.ENCODING_PCM_16BIT, null))
         assertEquals(0, BitDepth.of("audio/mpeg", -1, null))
+    }
+
+    @Test
+    fun flacDuration() {
+        val flac = join("fLaC", bytes(0, 0, 0, 34), ByteArray(34), ByteArray(22))
+        val frames = 96000L * 60 * 60 * 15 // more than 32 bits
+        val packed = (96000L shl 44) or (1L shl 41) or (23L shl 36) or frames
+        for (i in 0 until 8) flac[18 + i] = (packed shr (56 - 8 * i)).toByte()
+        assertEquals(54_000_000_000L, FlacHeader.durationUs(flac))
+        assertEquals(0L, FlacHeader.durationUs(ByteArray(64)))
+        assertEquals(0L, FlacHeader.durationUs(join("fLaC")))
     }
 
     @Test

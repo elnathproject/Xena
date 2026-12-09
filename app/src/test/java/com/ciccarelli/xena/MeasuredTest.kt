@@ -15,7 +15,7 @@ import org.junit.Test
 /** Saved statistics, the level on streaming services and the CSV table. */
 class MeasuredTest {
     private val silence = Double.NEGATIVE_INFINITY
-    private val track = Measured(Stats(-0.31, -14.62, -8.04, -9.55, -11.96, 6.9), 219_000_000)
+    private val track = Measured(Stats(-0.31, -14.62, -8.04, -9.56, -11.96, 6.9), 219_000_000)
     private val click = Measured(Stats(-3.0, -20.0, null, null, null, null), 200_000)
     private val empty = Measured(Stats(silence, silence, silence, silence, silence, 0.0), 4_000_000)
 

@@ -125,6 +125,7 @@ class MainActivity : ComponentActivity() {
     private var info: InfoDialog? = null
     private var folderStats: FolderStatsDialog? = null
     private val adapter = EntryAdapter()
+    private val durations by lazy { Durations(this) { adapter.notifyDataSetChanged() } }
     private val tabs = mutableMapOf<Where, TextView>()
 
     /** Download asked before the downloads folder was chosen: it starts once the folder is chosen. */
@@ -365,6 +366,7 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         info?.dismiss()
         folderStats?.dismiss()
+        durations.close()
         io.shutdownNow()
         super.onDestroy()
     }
@@ -809,6 +811,7 @@ class MainActivity : ComponentActivity() {
             runOnUiThread {
                 if (id == loadId) {
                     local = names
+                    durations.open(cfg.id) { MediaIds.of(w, it.key) }
                     show(result)
                 }
             }
@@ -1041,6 +1044,8 @@ class MainActivity : ComponentActivity() {
             val marker = v.findViewById<TextView>(R.id.marker)
             val name = v.findViewById<TextView>(R.id.name)
             val format = v.findViewById<TextView>(R.id.format)
+            val duration = v.findViewById<TextView>(R.id.duration)
+            duration.visibility = if (getItem(position) is Library.Track) View.VISIBLE else View.GONE
             val text = getColor(R.color.xena_text)
             val faint = getColor(R.color.xena_faint)
             val accent = getColor(R.color.xena_accent)
@@ -1067,6 +1072,7 @@ class MainActivity : ComponentActivity() {
                     marker.setTextColor(if (playing) accent else faint)
                     name.text = Library.title(item.name)
                     name.setTextColor(if (playing) getColor(R.color.xena_accent_light) else text)
+                    duration.text = durations.of(item)?.takeIf { it > 0 }?.let { clock(it) }.orEmpty()
                     val ext = item.name.substringAfterLast('.', "").uppercase()
                     format.text = when {
                         where != Where.REMOTE -> ext

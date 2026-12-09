@@ -122,6 +122,19 @@ class TrackReader(context: Context, private val uri: Uri) {
     }
 
     /**
+     * Duration alone, in microseconds (0 if unknown), with as little reading as possible: the cover
+     * art, which in mp3 and FLAC files comes before the music, is not read.
+     */
+    fun durationUs(): Long {
+        val head = bytes(0, 64)
+        FlacHeader.durationUs(head).let { if (it > 0) return it }
+        return Demuxer(keepSamples = false, start = FileTags.id3Size(head).toLong()).use { d ->
+            while (d.seekMap == null) if (!d.read()) break
+            d.seekMap?.durationUs?.takeIf { it != C.TIME_UNSET } ?: 0
+        }
+    }
+
+    /**
      * Decodes the whole track and measures it. [progress]: from 0 to 1, or −1 when unknown.
      * Returns the statistics and the exact duration in microseconds.
      */
@@ -151,8 +164,11 @@ class TrackReader(context: Context, private val uri: Uri) {
 
     private class Sample(val data: ByteArray, val timeUs: Long)
 
-    /** The file opened with the first extractor that recognises it: the compressed samples of its audio track. */
-    private inner class Demuxer(private val keepSamples: Boolean) : ExtractorOutput, AutoCloseable {
+    /**
+     * The file, from its byte [start] on, opened with the first extractor that recognises it: the
+     * compressed samples of its audio track.
+     */
+    private inner class Demuxer(private val keepSamples: Boolean, private val start: Long = 0) : ExtractorOutput, AutoCloseable {
         private val data: DataSource = source.data.createDataSource()
         private lateinit var input: ExtractorInput
         private val seek = PositionHolder()
@@ -164,9 +180,9 @@ class TrackReader(context: Context, private val uri: Uri) {
             private set
         val format: Format? get() = track.format
         val samples: ArrayDeque<Sample> get() = track.samples
-        val extractor: Extractor = start()
+        val extractor: Extractor = choose()
 
-        private fun start(): Extractor {
+        private fun choose(): Extractor {
             try {
                 input = open(0)
                 val e = source.extractors.createExtractors().firstOrNull { recognises(it) }
@@ -190,7 +206,7 @@ class TrackReader(context: Context, private val uri: Uri) {
         private fun open(position: Long): ExtractorInput {
             checkCancelled()
             data.close()
-            val left = data.open(DataSpec.Builder().setUri(uri).setPosition(position).build())
+            val left = data.open(DataSpec.Builder().setUri(uri).setPosition(start + position).build())
             if (left != C.LENGTH_UNSET.toLong()) length = position + left
             return DefaultExtractorInput(data, position, length)
         }

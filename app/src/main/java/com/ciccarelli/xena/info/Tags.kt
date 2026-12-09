@@ -94,7 +94,7 @@ class FileTags(private val size: Long, private val read: (position: Long, length
      */
     fun variableBitrate(): Boolean? {
         val h = bytes(0, 10)
-        val start = if (h.size == 10 && latin(h, 0, 3) == "ID3") 10L + id3Length(h) else 0L
+        val start = id3Size(h).toLong()
         val frame = String(bytes(start, 2048), Charsets.ISO_8859_1)
         return listOf("Xing" to true, "VBRI" to true, "Info" to false)
             .map { (mark, variable) -> frame.indexOf(mark) to variable }
@@ -143,14 +143,10 @@ class FileTags(private val size: Long, private val read: (position: Long, length
 
     private fun id3(at: Long, limit: Int): ByteArray? {
         val h = bytes(at, 10)
-        if (h.size < 10 || latin(h, 0, 3) != "ID3") return null
-        val length = 10 + id3Length(h)
-        if (length > limit || length > MAX_TAG) return null
+        val length = id3Size(h)
+        if (length == 0 || length > limit || length > MAX_TAG) return null
         return bytes(at, length).takeIf { it.size == length }
     }
-
-    private fun id3Length(h: ByteArray) =
-        (h[6].toInt() and 0x7f shl 21) or (h[7].toInt() and 0x7f shl 14) or (h[8].toInt() and 0x7f shl 7) or (h[9].toInt() and 0x7f)
 
     private fun ape(): List<Tag> {
         for (end in longArrayOf(size, size - 128)) { // the ID3v1 tag, if any, comes after it
@@ -225,6 +221,12 @@ class FileTags(private val size: Long, private val read: (position: Long, length
         private const val MAX_CHUNKS = 64
         private const val MAX_TAG = 16 shl 20
         private const val BLOCK = 16 shl 10
+
+        /** Bytes taken by the ID3v2 tag that starts with [h] (its first 10 bytes at least); 0 if there is none. */
+        fun id3Size(h: ByteArray): Int {
+            if (h.size < 10 || latin(h, 0, 3) != "ID3") return 0
+            return 10 + ((h[6].toInt() and 0x7f shl 21) or (h[7].toInt() and 0x7f shl 14) or (h[8].toInt() and 0x7f shl 7) or (h[9].toInt() and 0x7f))
+        }
 
         private fun latin(b: ByteArray, at: Int, length: Int) = String(b, at, length, Charsets.ISO_8859_1)
 

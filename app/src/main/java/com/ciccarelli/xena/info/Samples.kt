@@ -101,3 +101,15 @@ object BitDepth {
         0
     }
 }
+
+/** Duration from the first bytes of a FLAC file, without reading its tags and cover art. */
+object FlacHeader {
+    /** [head]: at least the first 26 bytes. 0 if it is not FLAC, or the file does not say it. */
+    fun durationUs(head: ByteArray): Long {
+        if (head.size < 26 || String(head, 0, 4, Charsets.ISO_8859_1) != "fLaC" || head[4].toInt() and 0x7f != 0) return 0
+        fun at(i: Int) = head[8 + i].toLong() and 0xff // STREAMINFO
+        val rate = (at(10) shl 12) or (at(11) shl 4) or (at(12) shr 4)
+        val frames = (at(13) and 0x0f shl 32) or (at(14) shl 24) or (at(15) shl 16) or (at(16) shl 8) or at(17)
+        return if (rate == 0L) 0 else frames * 1_000_000 / rate
+    }
+}

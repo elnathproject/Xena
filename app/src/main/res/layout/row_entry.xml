@@ -35,4 +35,15 @@
         android:layout_marginStart="10dp"
         android:textColor="@color/xena_faint"
         android:textSize="12sp" />
+
+    <TextView
+        android:id="@+id/duration"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:fontFeatureSettings="tnum"
+        android:gravity="end"
+        android:minWidth="38dp"
+        android:textColor="@color/xena_muted"
+        android:textSize="13sp" />
 </LinearLayout>

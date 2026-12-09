@@ -341,6 +341,8 @@ def info(out):
     tap(rid="menu")
     tap(text="Refresh", exact=True)
     tap(text="Info", exact=True)  # the folder
+    wait_for(lambda: [t for t, _ in nodes("duration")] == ["0:40"] * len(cases), "durations in the list", 60)
+    shot(out, "16-durations.png")
     wrong = []
     for name, _, _, (rate, depth) in cases:
         x, y = find(text=name.rsplit(".", 1)[0])

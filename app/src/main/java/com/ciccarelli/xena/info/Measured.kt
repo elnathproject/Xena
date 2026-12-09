@@ -49,6 +49,19 @@ class StatsStore(context: Context, private val source: String) {
     fun put(t: Library.Track, m: Measured) = prefs.edit().putString(name(t), file(t) + m.encode()).apply()
 }
 
+/** Durations already read, kept on the phone with the same rule as [StatsStore]. 0: the file does not say it. */
+class DurationStore(context: Context, private val source: String) {
+    private val prefs = context.applicationContext.getSharedPreferences("xena_durations", Context.MODE_PRIVATE)
+
+    private fun name(t: Library.Track) = "$source|${t.key}"
+    private fun file(t: Library.Track) = "${t.size}/${t.modified}|"
+
+    fun get(t: Library.Track): Long? =
+        prefs.getString(name(t), null)?.takeIf { it.startsWith(file(t)) }?.removePrefix(file(t))?.toLongOrNull()
+
+    fun put(t: Library.Track, us: Long) = prefs.edit().putString(name(t), file(t) + us).apply()
+}
+
 /** What streaming services do to a track: they bring its integrated loudness to a common level. */
 object Streaming {
     /** The level of Spotify, YouTube, Tidal and Amazon Music; Apple Music uses −16. */
