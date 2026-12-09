@@ -445,7 +445,10 @@ def folder_statistics(out, lib):
     tap(text="Export CSV", exact=True)
     tap(text="Save", exact=True)
     find(text="Tracks measured: 4 of 4")
-    path = sh("find /sdcard -name '*loudness.csv' 2>/dev/null").strip().splitlines()[0]
+    def saved():
+        return sh("find /sdcard/ -name '*loudness.csv' 2>/dev/null; true").strip().splitlines()  # with the slash: it is a link
+    wait_for(saved, "the CSV is saved")
+    path = saved()[0]
     csv = adb("exec-out", "cat", f"'{path}'")
     print(path, csv)
     if csv.count("\n") != 5 or '"03 - Glass Garden.flac",219.0,' not in csv:
