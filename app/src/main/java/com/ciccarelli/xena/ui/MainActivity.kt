@@ -293,6 +293,7 @@ class MainActivity : ComponentActivity() {
         }
         findViewById<View>(R.id.menu).setOnClickListener { showMenu(it) }
         findViewById<View>(R.id.queue).setOnClickListener { controller?.let { QueueDialog(this, it).show() } }
+        findViewById<View>(R.id.open_analyzer).setOnClickListener { startActivity(Intent(this, AnalyzerActivity::class.java)) }
         // headphones: a tap switches the correction off, or back on with the last profile;
         // with no profile yet, and with a long press, the list of the models opens
         eqToggle.setOnClickListener {

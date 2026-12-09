@@ -8,6 +8,7 @@
 Clean status bar (demo mode), settings filled in with example values, then the real
 test server, the library, an album playing and the media controls in the notification shade.
 """
+import math
 import os
 import re
 import subprocess
@@ -132,6 +133,7 @@ def main():
     os.makedirs(out, exist_ok=True)
     adb("install", "-r", apk)
     sh(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS")
+    sh("settings put secure immersive_mode_confirmations confirmed")  # no explanation over the full screen
     sh("settings put global hide_error_dialogs 1")  # the emulator's launcher sometimes hangs: no window about it
     demo_status_bar()
 
@@ -179,6 +181,7 @@ def main():
     queue(out)
     search(out)
     headphones(out)
+    analyzer(out)
     tap(rid="menu")  # ⋮ → About: version, credits, author, license
     tap(text="About", exact=True)
     find(text="Designed and built")
@@ -556,6 +559,116 @@ def headphones(out):
     wait_for(lambda: "correction on" in desc() and "HD 600" in desc(), "the same model on again")
     shot(out, "12-eq-on.png", height=400)
     print("headphones:", desc())
+
+
+def analyzer(out):
+    """
+    0.11.0: the pages of the analyzer. First a tone of known level, with the headphone correction
+    on: the values must be those of the file. Then the images, with something like music.
+    """
+    lib = os.path.join(os.environ["RUNNER_TEMP"], "shots", "lib", "Analyzer")
+    os.makedirs(lib, exist_ok=True)
+    # 1 kHz at −12 dBFS on the left, the same at −18 dBFS and upside down on the right
+    tone = "aevalsrc=exprs='0.25*sin(2*PI*1000*t)|-0.125*sin(2*PI*1000*t)':s=48000:d=180"
+    notes = "+".join(f"{a}*sin(2*PI*{f}*t)*(0.6+0.4*sin(2*PI*t*{w}))" for f, a, w in (
+        (55, 0.2, 2), (110, 0.09, 2), (220, 0.05, 1), (277.18, 0.04, 0.7), (329.63, 0.04, 0.9), (440, 0.03, 1.3), (880, 0.015, 1.7)))
+    noise = [f"anoisesrc=c=pink:r=48000:a={a}:d=180:seed={n}[n{n}]" for n, a in ((1, 0.25), (2, 0.16), (3, 0.16))]
+    music = (f"aevalsrc='{notes}':s=48000:d=180[m];" + ";".join(noise) +
+             ";[m][n1][n2][n3]amerge=inputs=4,pan=stereo|c0=c0+c1+c2|c1=0.9*c0+c1+c3,alimiter=limit=0.9:level=false")
+    for name, source in (("01 - Tone.flac", tone), ("02 - Glass Garden.flac", music)):
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", source, "-c:a", "flac", "-sample_fmt", "s32",
+                        os.path.join(lib, name)], check=True)
+    tap(text="cloud.example.com", exact=True)
+    tap(rid="menu")
+    tap(text="Refresh", exact=True)
+    tap(text="Analyzer", exact=True)
+    tap(text="01 - Tone")
+    time.sleep(3)
+    sh("input keyevent KEYCODE_MEDIA_PAUSE")
+    time.sleep(1)
+    tap(rid="open_analyzer")
+    sh("input keyevent KEYCODE_MEDIA_PLAY")
+    time.sleep(6)
+    sh("input keyevent KEYCODE_MEDIA_PAUSE")
+    time.sleep(1)
+
+    def choose(old, new):
+        tap(text=old, exact=True)
+        tap(text=new, exact=True)
+
+    def swipe(size=(1080, 2400)):
+        w, h = size
+        sh(f"input swipe {int(w * 0.85)} {h // 2} {int(w * 0.15)} {h // 2} 120")
+        time.sleep(1.5)
+
+    def number(text):
+        return float(text.replace("−", "-"))
+
+    # a finger held at 1 kHz: frequency, note, levels
+    choose("1/6 octave", "Raw")
+    choose("4.5 dB/octave", "0 dB/octave")
+    root = dump()
+    box = next(n for n in root.iter("node") if n.get("content-desc") == "Spectrum").get("bounds")
+    x1, y1, x2, y2 = map(int, re.findall(r"\d+", box))
+    d = 420 / 160
+    x = x1 + 30 * d + (x2 - x1 - 38 * d) * math.log(1000 / 20) / math.log(1000)
+    y = (y1 + y2) // 2
+    sh(f"input motionevent DOWN {x:.0f} {y}")
+    time.sleep(1.5)
+    reading = node_text("analyzer_reading")
+    shot(out, "17-analyzer-finger.png")
+    sh(f"input motionevent UP {x:.0f} {y}")
+    print("analyzer, finger:", reading)
+    m = re.search(r"Peak (\S+) dB · RMS (\S+) dB", reading or "")
+    # half the sum of the two powers: −14.1 dB
+    if not m or "B5" not in reading or abs(number(m[1]) + 14.1) > 1.5 or abs(number(m[2]) + 14.1) > 1.5:
+        raise SystemExit("wrong spectrum")
+    for page in ("Phase correlation", "Goniometer", "Stereo scope"):
+        swipe()
+        reading = node_text("analyzer_reading")
+        print("analyzer:", reading)
+        if reading != f"{page} · −1.00":
+            shot(out, "17-analyzer-fail.png")
+            raise SystemExit(f"wrong {page}")
+    swipe()
+    reading = node_text("analyzer_reading")
+    print("analyzer:", reading)
+    if reading != "Highest true peak: L −12.0 · R −18.1 dBTP":
+        raise SystemExit("wrong peak meter")
+    tap(text="Reset", exact=True)
+    for _ in range(4):
+        sh("input swipe 160 1200 920 1200 120")
+        time.sleep(1.5)
+    choose("Raw", "1/6 octave")
+    choose("0 dB/octave", "4.5 dB/octave")
+
+    # the images
+    sh("input keyevent KEYCODE_MEDIA_NEXT")
+    sh("input keyevent KEYCODE_MEDIA_PLAY")
+    time.sleep(8)
+    shot(out, "8-spectrum.png")
+    sh("input swipe 918 1200 162 1200 120")
+    time.sleep(3)
+    print(sh(f"top -b -n 1 -o %CPU,ARGS | grep {PKG} | head -2"))
+    shot(out, "9-correlation.png")
+    for name in ("10-goniometer.png", "11-stereo-scope.png", "12-peak-meter.png"):
+        swipe()
+        shot(out, name)
+    sh("input keyevent KEYCODE_MEDIA_PAUSE")
+    tap(rid="analyzer_rotate")
+    time.sleep(3)
+    shot(out, "17-analyzer-wide-meter.png")
+    if not (node_text("analyzer_reading") or "").startswith("Highest true peak"):
+        raise SystemExit("another page after turning the phone")
+    for name in ("scope", "goniometer", "correlation", "spectrum"):
+        sh("input swipe 360 540 2040 540 120")
+        time.sleep(1.5)
+        shot(out, f"17-analyzer-wide-{name}.png")
+    tap(rid="analyzer_rotate")
+    time.sleep(3)
+    tap(rid="analyzer_close")
+    tap(text="cloud.example.com", exact=True)
+    tap(text=ALBUM)
 
 
 def gapless(out):

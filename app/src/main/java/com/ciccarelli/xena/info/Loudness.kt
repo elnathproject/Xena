@@ -6,11 +6,11 @@ package com.ciccarelli.xena.info
 
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.log10
 import kotlin.math.max
 import kotlin.math.pow
 import kotlin.math.sin
-import kotlin.math.sqrt
 import kotlin.math.tan
 
 /**
@@ -56,10 +56,7 @@ class Loudness(private val sampleRate: Int, private val channels: Int) {
     private var squares = 0.0
     private var frames = 0L
 
-    // true peak: polyphase interpolator, its history doubled so that every read is contiguous
-    private val phases = phasesFor(sampleRate)
-    private val history = Array(channels) { FloatArray(TAPS * 2) }
-    private var at = 0
+    private val truePeaks = Array(channels) { TruePeak(sampleRate) }
     private var peak = 0f
 
     /** Frames measured so far. */
@@ -82,30 +79,14 @@ class Loudness(private val sampleRate: Int, private val channels: Int) {
                 z[k + 2] = highPass.b1 * a - highPass.a1 * b + z[k + 3]
                 z[k + 3] = highPass.b2 * a - highPass.a2 * b
                 weighted += weights[c] * b * b
-                push(c, s)
+                peak = max(peak, truePeaks[c].push(s))
             }
-            at = if (at + 1 == TAPS) 0 else at + 1
             stepSum += weighted
             if (++stepFill == stepFrames) endStep()
         }
         frames += count
         // after the music the filters would go on with ever smaller numbers, very slow to compute
         for (n in z.indices) if (abs(z[n]) < 1e-30) z[n] = 0.0
-    }
-
-    private fun push(channel: Int, s: Float) {
-        val h = history[channel]
-        h[at] = s
-        h[at + TAPS] = s
-        val direct = abs(s)
-        if (direct > peak) peak = direct
-        for (phase in phases) {
-            var sum = 0f
-            var n = at + 1 // the oldest sample
-            for (t in 0 until TAPS) sum += phase[t] * h[n++]
-            val v = abs(sum)
-            if (v > peak) peak = v
-        }
     }
 
     private fun endStep() {
@@ -118,10 +99,7 @@ class Loudness(private val sampleRate: Int, private val channels: Int) {
     /** To be called once, after the last samples. */
     fun result(): Stats {
         // the last samples are still in the interpolator
-        repeat(TAPS) {
-            for (c in 0 until channels) push(c, 0f)
-            at = if (at + 1 == TAPS) 0 else at + 1
-        }
+        for (t in truePeaks) repeat(TruePeak.TAPS) { peak = max(peak, t.push(0f)) }
         val momentary = windows(4)
         val shortTerm = windows(30)
         val total = frames * channels
@@ -146,9 +124,6 @@ class Loudness(private val sampleRate: Int, private val channels: Int) {
     }
 
     companion object {
-        /** Samples used for each interpolated value. */
-        private const val TAPS = 24
-
         private const val ABSOLUTE_GATE = -70.0
 
         private class Biquad(val b0: Double, val b1: Double, val b2: Double, val a1: Double, val a2: Double)
@@ -198,6 +173,23 @@ class Loudness(private val sampleRate: Int, private val channels: Int) {
             return Biquad(1.0, -2.0, 1.0, 2 * (k * k - 1) / a0, (1 - k / q + k * k) / a0)
         }
 
+        /** Level of the K weighting at [hz], as BS.1770 gives it (48 kHz); 0 dB at 1 kHz. */
+        fun kWeightingDb(hz: Double): Double {
+            val w = 2 * PI * hz / 48_000
+            fun power(f: Biquad): Double {
+                fun squared(c0: Double, c1: Double, c2: Double): Double {
+                    val re = c0 + c1 * cos(w) + c2 * cos(2 * w)
+                    val im = c1 * sin(w) + c2 * sin(2 * w)
+                    return re * re + im * im
+                }
+                return squared(f.b0, f.b1, f.b2) / squared(1.0, f.a1, f.a2)
+            }
+            return 10 * log10(power(K_SHELF) * power(K_HIGH_PASS)) - 0.691
+        }
+
+        private val K_SHELF by lazy { shelfFor(48_000) }
+        private val K_HIGH_PASS by lazy { highPassFor(48_000) }
+
         /**
          * Weight of each channel in the order of Android and WAV (front left and right, centre,
          * LFE, back, side): the LFE does not count, the surround channels count 1.41 times.
@@ -212,37 +204,5 @@ class Loudness(private val sampleRate: Int, private val channels: Int) {
         }
 
         private const val SURROUND = 1.41
-
-        /**
-         * Interpolation filters (windowed sinc) for the values between two samples: three up to
-         * 48 kHz (4 times oversampling), one at 96 kHz, none from 176.4 kHz on, where the samples
-         * are already close enough. The samples themselves are the remaining phase.
-         */
-        private fun phasesFor(rate: Int): Array<FloatArray> {
-            val factor = if (rate < 80_000) 4 else if (rate < 160_000) 2 else 1
-            return Array(factor - 1) { p ->
-                val shift = (p + 1).toDouble() / factor
-                val taps = DoubleArray(TAPS) { t ->
-                    val x = t - (TAPS / 2 - 1) - shift // distance from the value wanted, in samples
-                    val window = bessel(8.0 * sqrt(max(0.0, 1 - (x / (TAPS / 2)).pow(2)))) / bessel(8.0)
-                    sinc(x) * window
-                }
-                val sum = taps.sum()
-                FloatArray(TAPS) { (taps[it] / sum).toFloat() }
-            }
-        }
-
-        private fun sinc(x: Double) = if (x == 0.0) 1.0 else sin(PI * x) / (PI * x)
-
-        /** Modified Bessel function of order zero, for the Kaiser window. */
-        private fun bessel(x: Double): Double {
-            var sum = 1.0
-            var term = 1.0
-            for (k in 1..40) {
-                term *= (x / 2 / k).pow(2)
-                sum += term
-            }
-            return sum
-        }
     }
 }

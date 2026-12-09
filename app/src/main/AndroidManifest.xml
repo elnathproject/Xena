@@ -35,6 +35,14 @@
             android:label="@string/settings"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- Turning the phone redraws the graphs and does not start the measurement over. -->
+        <activity
+            android:name=".ui.AnalyzerActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
+            android:exported="false"
+            android:label="@string/analyzer"
+            android:theme="@style/Theme.Xena.Main" />
+
         <service
             android:name=".playback.PlaybackService"
             android:exported="true"

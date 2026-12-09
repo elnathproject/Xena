@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Measurements of what is playing, on the whole screen (AnalyzerActivity). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/xena_bg"
+    android:orientation="vertical"
+    android:paddingHorizontal="12dp"
+    android:paddingVertical="8dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="44dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/analyzer_title"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:paddingStart="6dp"
+            android:paddingEnd="6dp"
+            android:singleLine="true"
+            android:textColor="@color/xena_text"
+            android:textSize="15sp" />
+
+        <Button
+            android:id="@+id/analyzer_play"
+            style="?android:attr/borderlessButtonStyle"
+            android:layout_width="48dp"
+            android:layout_height="44dp"
+            android:contentDescription="@string/play_pause"
+            android:minWidth="0dp"
+            android:padding="0dp"
+            android:text="▶"
+            android:textColor="@color/xena_accent"
+            android:textSize="18sp" />
+
+        <ImageButton
+            android:id="@+id/analyzer_rotate"
+            android:layout_width="48dp"
+            android:layout_height="44dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/analyzer_rotate"
+            android:src="@drawable/ic_screen_rotation"
+            android:tint="@color/xena_muted" />
+
+        <ImageButton
+            android:id="@+id/analyzer_close"
+            android:layout_width="48dp"
+            android:layout_height="44dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/close"
+            android:src="@drawable/ic_close"
+            android:tint="@color/xena_muted" />
+    </LinearLayout>
+
+    <!-- What is under the finger; otherwise how to read it. -->
+    <TextView
+        android:id="@+id/analyzer_reading"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:fontFeatureSettings="tnum"
+        android:paddingHorizontal="6dp"
+        android:paddingBottom="4dp"
+        android:singleLine="true"
+        android:textColor="@color/xena_chip_text"
+        android:textSize="13sp" />
+
+    <!-- One graph per page, turned with a swipe. -->
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/analyzer_pager"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:overScrollMode="never" />
+
+    <TextView
+        android:id="@+id/analyzer_dots"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:importantForAccessibility="no"
+        android:paddingTop="4dp"
+        android:textColor="@color/xena_accent"
+        android:textSize="9sp" />
+
+    <HorizontalScrollView
+        android:layout_width="match_parent"
+        android:layout_height="36dp"
+        android:layout_marginTop="4dp"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:id="@+id/analyzer_chips"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal" />
+    </HorizontalScrollView>
+</LinearLayout>

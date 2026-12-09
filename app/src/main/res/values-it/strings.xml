@@ -317,4 +317,42 @@ AndroidX Media3 (ExoPlayer), Core, Activity e RecyclerView; OkHttp; icone Materi
     <string name="stats_no_tracks">Nessun brano direttamente in questa cartella.</string>
     <string name="stats_saved">Salvato.</string>
     <string name="stats_not_saved">Non è stato possibile salvare il file.</string>
+
+    <!-- Misure di quello che suona (AnalyzerActivity) -->
+    <string name="spectrum">Spettro</string>
+    <string name="analyzer_rotate">Ruota lo schermo</string>
+    <string name="spectrum_hint">Tieni un dito sul grafico per leggerlo</string>
+    <string name="spectrum_curves">Curve</string>
+    <string name="spectrum_speed">Velocità</string>
+    <string name="spectrum_smoothing">Smussamento</string>
+    <string name="spectrum_weighting">Pendenza</string>
+    <string name="spectrum_channel">Canale</string>
+    <string name="spectrum_reset">Azzera</string>
+    <string name="spectrum_peak_rms">Picco e RMS</string>
+    <string name="spectrum_peak">Picco</string>
+    <string name="spectrum_rms">RMS</string>
+    <string name="spectrum_fast">Veloce</string>
+    <string name="spectrum_default">Normale</string>
+    <string name="spectrum_gentle">Morbida</string>
+    <string name="spectrum_slow">Lenta</string>
+    <string name="spectrum_infinite">Infinita</string>
+    <string name="spectrum_raw">Grezzo</string>
+    <string name="spectrum_octaves">%1$s di ottava</string>
+    <string name="spectrum_human">Orecchio (ERB)</string>
+    <string name="spectrum_slope">%1$s dB/ottava</string>
+    <string name="spectrum_k">Ponderazione K (LUFS)</string>
+    <string name="spectrum_stereo">Sinistro e destro</string>
+    <string name="spectrum_left">Sinistro</string>
+    <string name="spectrum_right">Destro</string>
+    <string name="spectrum_mid">Mid</string>
+    <string name="spectrum_side">Side</string>
+    <string name="spectrum_note">%1$s %2$s cent</string>
+    <string name="analyzer">Analizzatore</string>
+    <string name="correlation">Correlazione di fase</string>
+    <string name="goniometer">Goniometro</string>
+    <string name="stereo_scope">Stereo scope</string>
+    <string name="peak_meter">Peak meter</string>
+    <string name="peak_meter_top">True peak massimo: L %1$s · R %2$s dBTP</string>
+    <string name="analyzer_l">L</string>
+    <string name="analyzer_r">R</string>
 </resources>

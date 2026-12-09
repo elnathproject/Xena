@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A choice of the analyzer (AnalyzerActivity): taller than the other chips, to be easy to tap. -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="wrap_content"
+    android:layout_height="36dp"
+    android:layout_marginEnd="6dp"
+    android:background="@drawable/bg_chip"
+    android:gravity="center"
+    android:paddingHorizontal="13dp"
+    android:singleLine="true"
+    android:textColor="@color/xena_chip_text"
+    android:textSize="13sp" />

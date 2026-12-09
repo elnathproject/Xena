@@ -11,5 +11,6 @@
     <color name="xena_accent">#E0A43A</color>
     <color name="xena_accent_light">#F3C46E</color>
     <color name="xena_violet">#8E7BB8</color>
+    <color name="xena_red">#E0685A</color>
     <color name="xena_icon_bg">#121016</color>
 </resources>

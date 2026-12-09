@@ -339,7 +339,7 @@
                 android:id="@+id/queue"
                 android:layout_width="52dp"
                 android:layout_height="44dp"
-                android:layout_marginStart="16dp"
+                android:layout_marginStart="4dp"
                 android:background="?android:attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@string/queue"
                 android:src="@drawable/ic_queue_music"
@@ -349,10 +349,20 @@
                 android:id="@+id/repeat"
                 android:layout_width="52dp"
                 android:layout_height="44dp"
-                android:layout_marginStart="16dp"
+                android:layout_marginStart="4dp"
                 android:background="?android:attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@string/repeat"
                 android:src="@drawable/ic_repeat" />
+
+            <ImageButton
+                android:id="@+id/open_analyzer"
+                android:layout_width="52dp"
+                android:layout_height="44dp"
+                android:layout_marginStart="4dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/analyzer"
+                android:src="@drawable/ic_equalizer"
+                android:tint="@color/xena_muted" />
 
             <Space
                 android:layout_width="0dp"
