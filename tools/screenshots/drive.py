@@ -447,10 +447,16 @@ def folder_statistics(out, lib):
     find(text="Tracks measured: 4 of 4")
     def saved():
         return sh("find /sdcard/ -name '*loudness.csv' 2>/dev/null; true").strip().splitlines()  # with the slash: it is a link
-    wait_for(saved, "the CSV is saved")
-    path = saved()[0]
-    csv = adb("exec-out", "cat", f"'{path}'")
-    print(path, csv)
+    copy = os.path.join(out, "loudness.csv")
+    def pulled():
+        for path in saved():
+            r = subprocess.run(["adb", "pull", path, copy], capture_output=True, text=True)
+            print(path, (r.stdout + r.stderr).strip())
+        return os.path.exists(copy) and os.path.getsize(copy) > 0
+    wait_for(pulled, "the CSV is saved")
+    with open(copy, encoding="utf-8-sig", newline="") as f:
+        csv = f.read()
+    print(csv)
     if csv.count("\n") != 5 or '"03 - Glass Garden.flac",219.0,' not in csv:
         raise SystemExit("wrong CSV")
     # a tap on a track opens its info, with the saved statistics
