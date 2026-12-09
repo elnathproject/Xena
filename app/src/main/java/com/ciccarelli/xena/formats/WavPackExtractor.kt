@@ -35,7 +35,7 @@ import java.io.InputStream
  * timestamps come from that block, so the position stays right.
  */
 @OptIn(UnstableApi::class)
-class WavPackExtractor : Extractor {
+class WavPackExtractor : Extractor, SourceDepth {
     private lateinit var output: ExtractorOutput
     private lateinit var track: TrackOutput
     private val bridge = Bridge()
@@ -44,13 +44,24 @@ class WavPackExtractor : Extractor {
     private var channels = 2
     private var bytesPerSample = 2
     private var sampleRate = 44100
+    override var sourceBits = 0
+        private set
+    override var sourceFloat = false
+        private set
     private var ints = IntArray(0)
     private var bytes = ByteArray(0)
 
     override fun sniff(input: ExtractorInput): Boolean {
         val h = ByteArray(4)
         if (!input.peekFully(h, 0, 4, true)) return false
-        return String(h, Charsets.ISO_8859_1) == "wvpk"
+        if (String(h, Charsets.ISO_8859_1) != "wvpk") return false
+        val block = ByteArray(28)
+        input.resetPeekPosition()
+        input.peekFully(block, 0, 28)
+        val flags = Pcm.u32be(byteArrayOf(block[27], block[26], block[25], block[24]), 0).toInt()
+        sourceFloat = flags and 0x80 != 0
+        sourceBits = if (sourceFloat) 32 else ((flags and 3) + 1) * 8 - (flags shr 13 and 0x1f)
+        return true
     }
 
     override fun init(output: ExtractorOutput) {

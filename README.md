@@ -24,7 +24,7 @@ There was no free and open-source Android music player that talks to S3 directly
 
 The albums are invented: tones with generated cover art, served by a local WebDAV test server. The images are made by the manual workflow `screenshots.yml` on an Android emulator (`tools/screenshots/`).
 
-## Features (version 0.8.0)
+## Features (version 0.9.0)
 
 - **Two kinds of source,** chosen at the top of the settings; both stay saved and switching back and forth needs no retyping:
   - **S3:** endpoint, region, bucket, starting folder, access key and secret key. The bucket can be picked from a drop-down list fetched from the server (`ListBuckets`, run automatically after an import) or typed in by hand when the keys are not allowed to list buckets.
@@ -38,6 +38,7 @@ The albums are invented: tones with generated cover art, served by a local WebDA
 - **Play this folder:** all the tracks of the folder in order; tapping a track starts from it and carries on with the following ones.
 - **Player bar** at the bottom of the screen with the cover art embedded in the track (when there is one), previous, play/pause, next and a progress bar that can be dragged to move within the track. A long title scrolls while the track plays, as in the media widget. Tapping the handle at the top of the bar (or the cover art) shows more controls: elapsed and total time, **shuffle** and **repeat** (all the tracks, or this track only); they stay set at the next start.
 - **Queue:** the queue button in the expanded player lists the tracks in the order they will play. Tap one to play it, drag it by ≡ to move it, swipe it sideways to remove it. Press and hold a track in a folder → **Play next** or **Add to queue**. With shuffle on the list follows the shuffled order, and tracks can be removed but not moved.
+- **Track info:** press and hold a track → **Info** shows the file name, format, duration, sample rate, bit depth and tags. **Calculate statistics** measures the whole track: true peak, RMS, highest momentary and short-term loudness (LUFS-M, LUFS-S), integrated loudness (LUFS-I) and loudness range (LRA). See [Track statistics](#track-statistics).
 - **Gapless:** the next track is loaded while the current one plays, and the encoder delay and padding that MP3, AAC, Vorbis and Opus files declare are trimmed, so live albums and continuous mixes play without a gap, also from the server.
 - **Last track:** when Xena opens it shows the track that was playing, paused at the same point, with the same queue; play carries on from there.
 - **Folders:** ⋮ menu → **Phone folder** and **Downloads folder** show the folder in use and change it. They are independent: changing one does not move the other. Tracks already downloaded stay where they are.
@@ -62,12 +63,26 @@ AutoEq covers headphones and earphones only, not loudspeakers.
 
 **Credits.** All the profiles are the work of [AutoEq](https://github.com/jaakkopasanen/AutoEq) by Jaakko Pasanen and its contributors (MIT license), built on measurements published by independent reviewers. If the correction is useful to you, the AutoEq project deserves the credit and a star; [autoeq.app](https://autoeq.app/) offers the same profiles for many other equalizers and devices.
 
+## Track statistics
+
+| Value | What it is |
+|---|---|
+| True peak (dBTP) | The highest level of the signal, including the peaks between one sample and the next. |
+| RMS (dBFS) | The average level of all the samples, channels together. A full-scale sine measures −3.0. |
+| LUFS-M | The highest momentary loudness (windows of 400 ms). |
+| LUFS-S | The highest short-term loudness (windows of 3 s). |
+| LUFS-I | The integrated loudness of the whole track, with the gates of the standard. |
+| LRA (LU) | The loudness range: how far apart the quiet and the loud parts are. |
+
+The measurements follow ITU-R BS.1770-4, EBU Tech 3341 and EBU Tech 3342, and describe the file as it is: the headphone correction does not change them. Playback goes on while they are computed. For a track of the server that has not been downloaded, Xena has to read the whole file from the network. Closing the popup stops the calculation. Lossy files (mp3, AAC, Vorbis, Opus) have no bit depth and are measured after decoding.
+
 ## How it works
 
 - **Sources:** all of them sit behind one small interface (`source/Source.kt`): list a folder, give the address of a track. Keys are always relative to the root of the source, so browsing, sorting and playback do not depend on the protocol. Each queued track carries where it comes from (`r:`, `d:` or `p:` before the key, `data/Paths.kt`), and the playback service builds its address only when it opens it.
 - **Phone and downloads folders:** the Storage Access Framework (`source/Local.kt`): Xena gets access to the chosen folders only (read, and write for the downloads), kept across restarts, and asks for no permission over the other files of the phone. The access to a folder is given back to Android only when neither setting uses it any more.
 - **Downloads:** a foreground service (`download/DownloadService.kt`) downloads one file at a time into `Xena/…` of the downloads folder, writing `….part` and renaming it only when complete. A server track with a local copy plays from the local file. Names are written as Android's storage accepts them (`: ? * " < > | \` become `_`, `.` and `..` segments too), so a listing can never write outside the downloads folder and the ✓ marks still match.
 - **AIFF and WavPack:** ExoPlayer reads neither, so Xena adds two extractors (`formats/`). AIFF and AIFF-C are uncompressed: the samples are turned into little-endian PCM, and seeking is exact. WavPack is decoded by the Java WavPack decoder of Peter McQuillan (`com/beatofthedrum/wvdecoder`, BSD license); a seek jumps to the proportional byte position and the decoder restarts at the next block, whose first sample gives the exact time. The headphone correction applies to these formats too.
+- **Track info:** `info/TrackReader.kt` opens the track with the same addresses, trust rule and extractors as playback (`playback/TrackSource.kt`), but outside the player. Format and tags need only the beginning of the file; the tags that ExoPlayer does not read (the ID3 and `LIST INFO` chunks of WAV, the ID3 chunk of AIFF, the APEv2 tag of WavPack) are looked for where they are, without reading the rest. For the statistics the decoder of the phone runs as fast as it can, with float output where it supports it, and the encoder delay and padding are trimmed. The meter (`info/Loudness.kt`) has the test signals of EBU Tech 3341 and 3342 among the unit tests, and the emulator test compares its results with those of ffmpeg (`ebur128`, `astats`) on eight formats.
 - **Last track:** the playback service saves the queue, the track and the position at every change of track, pause or seek, and every 15 seconds while playing; at the next start it restores them paused, without loading anything until play is pressed.
 - **Gapless:** ExoPlayer loads the next track as soon as the current one is loaded to the end; the buffer is larger than its default (up to two minutes or 32 MB), so the next track is on the phone in time also over an unsteady connection. The headphone correction keeps its filter memory from one track to the next, so a continuous recording has no click at the cut. A test on the emulator (`tools/screenshots`) plays a tone cut into three files in each format (WAV, FLAC, MP3, Vorbis, Opus, AAC, AIFF, WavPack) and checks, with a probe of digital silence in debug builds, that there is no silence or underrun between files of the same format. A short pause remains only where the sample rate changes (for example from an Opus file at 48 kHz to a FLAC file at 44.1 kHz), because Android's audio output has to be opened again.
 - **S3 listing:** `ListObjectsV2` with `delimiter=/`, following the pagination past 1000 items.

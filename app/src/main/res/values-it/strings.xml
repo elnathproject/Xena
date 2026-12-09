@@ -255,4 +255,44 @@ Decoder WavPack in Java di Peter McQuillan (licenza BSD).<br>
 AndroidX Media3 (ExoPlayer), Core, Activity e RecyclerView; OkHttp; icone Material Design (Apache License 2.0).</p>
 <p>Progettato e realizzato da Alessandro Ciccarelli.<br><a href="https://alessandrociccarelli.com">alessandrociccarelli.com</a></p>
 <p><small>© 2026. Software libero con licenza GNU GPL, versione 3 o successiva. <a href="https://github.com/elnathproject/Xena">Codice sorgente</a>. Nessuna statistica, pubblicità o tracciamento: Xena si collega solo al tuo server e, per la correzione delle cuffie, a GitHub.</small></p>]]></string>
+
+    <!-- Track info and statistics (InfoDialog) -->
+    <string name="info">Info</string>
+    <string name="info_file">Nome del file</string>
+    <string name="info_reading">Lettura del brano…</string>
+    <string name="info_format">Formato</string>
+    <string name="info_duration">Durata</string>
+    <string name="info_sample_rate">Frequenza di campionamento</string>
+    <string name="info_bit_depth">Profondità in bit</string>
+    <string name="info_bits">%1$d bit</string>
+    <string name="info_bits_float">%1$d bit in virgola mobile</string>
+    <string name="info_bits_lossy">Nessuna (formato con perdita)</string>
+    <string name="info_unknown">Sconosciuta</string>
+    <string name="info_mono">mono</string>
+    <string name="info_stereo">stereo</string>
+    <string name="info_channels">%1$d canali</string>
+    <string name="info_tags">Tag</string>
+    <string name="info_no_tags">Nessun tag in questo file.</string>
+    <string name="info_calculate">Calcola statistiche</string>
+    <string name="info_calculating">Lettura di tutto il brano…</string>
+    <string name="info_unreadable">Non è possibile leggere il brano.</string>
+    <string name="info_stats">Statistiche</string>
+    <string name="info_true_peak">True peak</string>
+    <string name="info_rms">RMS</string>
+    <string name="info_lufs_m">LUFS-M (massimo)</string>
+    <string name="info_lufs_s">LUFS-S (massimo)</string>
+    <string name="info_lufs_i">LUFS-I</string>
+    <string name="info_lra">LRA</string>
+    <string name="info_too_short">Brano troppo corto</string>
+    <string name="tag_title">Titolo</string>
+    <string name="tag_artist">Artista</string>
+    <string name="tag_album">Album</string>
+    <string name="tag_album_artist">Artista dell\'album</string>
+    <string name="tag_track">Traccia</string>
+    <string name="tag_disc">Disco</string>
+    <string name="tag_date">Data</string>
+    <string name="tag_genre">Genere</string>
+    <string name="tag_composer">Compositore</string>
+    <string name="tag_comment">Commento</string>
+    <string name="tag_cover">Copertina</string>
 </resources>

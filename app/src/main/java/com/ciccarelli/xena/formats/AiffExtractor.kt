@@ -25,11 +25,13 @@ import androidx.media3.extractor.TrackOutput
  * little-endian PCM (Pcm.convertAiff). Seeking is exact: every frame has the same size.
  */
 @OptIn(UnstableApi::class)
-class AiffExtractor : Extractor {
+class AiffExtractor : Extractor, SourceDepth {
     private lateinit var output: ExtractorOutput
     private lateinit var track: TrackOutput
     private var aifc = false
     private var aiff: Pcm.Aiff? = null
+    override val sourceBits get() = aiff?.let { if (it.kind == Pcm.Kind.DOUBLE_BE) 64 else it.bits } ?: 0
+    override val sourceFloat get() = aiff?.out?.float == true
     private var ssndStart = -1L // first byte of the samples
     private var ssndEnd = -1L
     private var dataStart = -1L // set when the header has been read

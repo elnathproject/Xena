@@ -9,7 +9,6 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.content.Intent
 import android.content.pm.ApplicationInfo
-import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import androidx.annotation.OptIn
@@ -19,9 +18,6 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.datasource.DefaultDataSource
-import androidx.media3.datasource.okhttp.OkHttpDataSource
-import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.common.Timeline
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
@@ -30,27 +26,13 @@ import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.util.EventLogger
-import androidx.media3.extractor.DefaultExtractorsFactory
-import androidx.media3.extractor.ExtractorsFactory
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
-import com.ciccarelli.xena.data.ConfigStore
-import com.ciccarelli.xena.data.MediaIds
-import com.ciccarelli.xena.data.Where
-import com.ciccarelli.xena.download.Downloads
 import com.ciccarelli.xena.eq.EqProcessor
 import com.ciccarelli.xena.eq.EqStore
-import com.ciccarelli.xena.formats.AiffExtractor
-import com.ciccarelli.xena.formats.WavPackExtractor
-import com.ciccarelli.xena.net.Net
-import com.ciccarelli.xena.net.PinnedTrust
-import com.ciccarelli.xena.source.PhoneConfig
-import com.ciccarelli.xena.source.Playable
 import com.ciccarelli.xena.ui.MainActivity
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
-import java.io.IOException
-import okhttp3.Call
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -60,7 +42,7 @@ import org.json.JSONObject
  * lock screen controls (play/pause, next, previous).
  *
  * Queued tracks have an internal address «xena://track?id=<r|p>:<key>»: the real address is
- * created only when ExoPlayer opens the file (ResolvingDataSource). For S3 it is a presigned URL, so
+ * created only when ExoPlayer opens the file (TrackSource). For S3 it is a presigned URL, so
  * the signature is always fresh, even after hours of listening and on every seek; for WebDAV it is
  * the file URL with the Authorization header, which never ends up in the track URI. A server track
  * that has been downloaded plays from the local copy, without network; the tracks of the phone
@@ -88,28 +70,9 @@ class PlaybackService : MediaSessionService() {
         if (key == null || key == EqStore.KEY_TEXT) eq.setEq(eqStore.current())
     }
 
-    /**
-     * The trust rule of the server of the last track resolved (personal certificate, if switched on):
-     * set by [playable] just before ExoPlayer opens the address, on the same loading thread.
-     */
-    @Volatile private var trust: PinnedTrust = PinnedTrust.OFF
-
     override fun onCreate() {
         super.onCreate()
-        // OkHttp, with the client of the app: timeouts of 15 and 30 s, no redirects between https
-        // and http; with a personal certificate the client applies its rule (net/PinnedTrust.kt).
-        val http = OkHttpDataSource.Factory(Call.Factory { request -> Net.client(trust).newCall(request) })
-            .setUserAgent("Xena")
-        val resolving = ResolvingDataSource.Factory(DefaultDataSource.Factory(this, http)) { spec ->
-            if (spec.uri.scheme == SCHEME) {
-                val id = spec.uri.getQueryParameter("id") ?: throw IOException("Track without id")
-                val (where, key) = MediaIds.parse(id) ?: throw IOException("Unknown track")
-                val p = playable(where, key)
-                spec.withUri(Uri.parse(p.url)).let { if (p.headers.isEmpty()) it else it.withAdditionalHeaders(p.headers) }
-            } else {
-                spec
-            }
-        }
+        val source = TrackSource(this)
         eqStore = EqStore(this)
         eq.setEq(eqStore.current())
         eqStore.prefs.registerOnSharedPreferenceChangeListener(eqListener)
@@ -129,7 +92,7 @@ class PlaybackService : MediaSessionService() {
                 .build()
         }
         val player = ExoPlayer.Builder(this, renderers)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(resolving, extractors))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(source.data, source.extractors))
             .setLoadControl(
                 DefaultLoadControl.Builder()
                     .setBufferDurationsMs(50_000, 120_000, 2_500, 5_000)
@@ -197,21 +160,6 @@ class PlaybackService : MediaSessionService() {
 
     private val playerPrefs by lazy { getSharedPreferences("xena_player", MODE_PRIVATE) }
 
-    /** AIFF and WavPack first (they recognise their files at once), then those of ExoPlayer. */
-    private val extractors = ExtractorsFactory {
-        arrayOf(AiffExtractor(), WavPackExtractor(), *DefaultExtractorsFactory().createExtractors())
-    }
-
-    /** Real address of a queued track; called by ExoPlayer on its loading thread. */
-    private fun playable(where: Where, key: String): Playable = when (where) {
-        Where.REMOTE -> {
-            val cfg = ConfigStore(this).load() ?: throw IOException("No settings")
-            Downloads.local(this, cfg.label, key)?.let { Playable(it.toString()) }
-                ?: cfg.client().playable(key).also { trust = PinnedTrust.of(cfg) }
-        }
-        Where.PHONE -> (PhoneConfig.load(this) ?: throw IOException("No phone folder")).client().playable(key)
-    }
-
     /** Queue (id, title, album of each track), current track and position. */
     private fun saveQueue(player: Player) {
         if (closing) return
@@ -247,7 +195,7 @@ class PlaybackService : MediaSessionService() {
                 val id = o.getString("id")
                 MediaItem.Builder()
                     .setMediaId(id)
-                    .setUri(uriFor(id))
+                    .setUri(TrackSource.uriFor(id))
                     .setMediaMetadata(
                         MediaMetadata.Builder().setTitle(o.optString("title")).setAlbumTitle(o.optString("album")).build(),
                     )
@@ -283,7 +231,7 @@ class PlaybackService : MediaSessionService() {
             controller: MediaSession.ControllerInfo,
             mediaItems: MutableList<MediaItem>,
         ): ListenableFuture<MutableList<MediaItem>> =
-            Futures.immediateFuture(mediaItems.map { it.buildUpon().setUri(uriFor(it.mediaId)).build() }.toMutableList())
+            Futures.immediateFuture(mediaItems.map { it.buildUpon().setUri(TrackSource.uriFor(it.mediaId)).build() }.toMutableList())
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = session
@@ -315,11 +263,6 @@ class PlaybackService : MediaSessionService() {
     }
 
     companion object {
-        const val SCHEME = "xena"
         private const val SAVE_EVERY_MS = 15_000L
-
-        /** [id]: the mediaId of the track, from [MediaIds]. */
-        fun uriFor(id: String): Uri =
-            Uri.Builder().scheme(SCHEME).authority("track").appendQueryParameter("id", id).build()
     }
 }

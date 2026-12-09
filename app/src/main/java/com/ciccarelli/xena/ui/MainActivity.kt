@@ -69,9 +69,9 @@ import java.util.concurrent.Executors
  * the server (S3 bucket or WebDAV) or a folder of the phone, where the downloads also go; then
  * tappable breadcrumb chips, large folder name, round play button, numbered tracks, and the player
  * at the bottom with a draggable progress bar, which expands to show time, shuffle and repeat.
- * Press and hold a track or a folder of the server to download it, or a track to queue it. Next
- * to Server and Phone, the headphones switch the headphone correction on and off; the magnifier
- * searches the folder on screen.
+ * Press and hold a track or a folder of the server to download it, or a track to queue it or to
+ * read its info. Next to Server and Phone, the headphones switch the headphone correction on and
+ * off; the magnifier searches the folder on screen.
  */
 class MainActivity : ComponentActivity() {
     private lateinit var sources: LinearLayout
@@ -121,6 +121,7 @@ class MainActivity : ComponentActivity() {
     /** Server view: names of the tracks of this folder already downloaded (✓). */
     private var local: Set<String> = emptySet()
     private var loadId = 0
+    private var info: InfoDialog? = null
     private val adapter = EntryAdapter()
     private val tabs = mutableMapOf<Where, TextView>()
 
@@ -347,6 +348,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        info?.dismiss()
         io.shutdownNow()
         super.onDestroy()
     }
@@ -573,7 +575,7 @@ class MainActivity : ComponentActivity() {
         load()
     }
 
-    /** Menu of a row: download, or remove the download, of a track or a folder. */
+    /** Menu of a row: queue, download (or remove the download) and info of a track; download of a folder. */
     private fun itemMenu(anchor: View, item: Any): Boolean {
         val cfg = config ?: return false
         val actions = mutableListOf<Pair<String, () -> Unit>>()
@@ -604,6 +606,7 @@ class MainActivity : ComponentActivity() {
         if (item is Library.Track) {
             actions.add(0, getString(R.string.queue_next) to { enqueue(item, next = true) })
             actions.add(1, getString(R.string.queue_add) to { enqueue(item, next = false) })
+            actions += getString(R.string.info) to { showInfo(item) }
         }
         if (actions.isEmpty()) return false
         PopupMenu(this, anchor).apply {
@@ -615,6 +618,12 @@ class MainActivity : ComponentActivity() {
             show()
         }
         return true
+    }
+
+    /** Name, tags and format of a track, and its loudness on request. */
+    private fun showInfo(track: Library.Track) {
+        info?.dismiss()
+        info = InfoDialog(this, track, MediaIds.of(where, track.key)).also { it.show() }
     }
 
     /** «Play next» (after the track playing) or «Add to queue» (at the end). */

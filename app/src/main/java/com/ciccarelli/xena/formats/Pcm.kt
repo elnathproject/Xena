@@ -7,6 +7,15 @@ package com.ciccarelli.xena.formats
 import kotlin.math.pow
 
 /**
+ * Bit depth of the samples in the file, which an extractor of Xena may pass on in another size:
+ * 0 until the header has been read.
+ */
+interface SourceDepth {
+    val sourceBits: Int
+    val sourceFloat: Boolean
+}
+
+/**
  * Pure helpers for the AIFF and WavPack extractors, without Android or Media3 classes, so they are
  * covered by the unit tests. Every format is turned into little-endian PCM of 16, 24 or 32 bits,
  * or 32-bit float: the encodings ExoPlayer's audio output accepts.

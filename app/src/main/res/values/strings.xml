@@ -259,4 +259,44 @@ WavPack decoder in Java by Peter McQuillan (BSD license).<br>
 AndroidX Media3 (ExoPlayer), Core, Activity and RecyclerView; OkHttp; Material Design icons (Apache License 2.0).</p>
 <p>Designed and built by Alessandro Ciccarelli.<br><a href="https://alessandrociccarelli.com">alessandrociccarelli.com</a></p>
 <p><small>© 2026. Free software under the GNU GPL, version 3 or later. <a href="https://github.com/elnathproject/Xena">Source code</a>. No analytics, ads or tracking: Xena connects only to your server and, for the headphone correction, to GitHub.</small></p>]]></string>
+
+    <!-- Track info and statistics (InfoDialog) -->
+    <string name="info">Info</string>
+    <string name="info_file">File name</string>
+    <string name="info_reading">Reading the track…</string>
+    <string name="info_format">Format</string>
+    <string name="info_duration">Duration</string>
+    <string name="info_sample_rate">Sample rate</string>
+    <string name="info_bit_depth">Bit depth</string>
+    <string name="info_bits">%1$d bits</string>
+    <string name="info_bits_float">%1$d bits, floating point</string>
+    <string name="info_bits_lossy">None (lossy format)</string>
+    <string name="info_unknown">Unknown</string>
+    <string name="info_mono">mono</string>
+    <string name="info_stereo">stereo</string>
+    <string name="info_channels">%1$d channels</string>
+    <string name="info_tags">Tags</string>
+    <string name="info_no_tags">No tags in this file.</string>
+    <string name="info_calculate">Calculate statistics</string>
+    <string name="info_calculating">Reading the whole track…</string>
+    <string name="info_unreadable">Cannot read the track.</string>
+    <string name="info_stats">Statistics</string>
+    <string name="info_true_peak">True peak</string>
+    <string name="info_rms">RMS</string>
+    <string name="info_lufs_m">LUFS-M (maximum)</string>
+    <string name="info_lufs_s">LUFS-S (maximum)</string>
+    <string name="info_lufs_i">LUFS-I</string>
+    <string name="info_lra">LRA</string>
+    <string name="info_too_short">Track too short</string>
+    <string name="tag_title">Title</string>
+    <string name="tag_artist">Artist</string>
+    <string name="tag_album">Album</string>
+    <string name="tag_album_artist">Album artist</string>
+    <string name="tag_track">Track</string>
+    <string name="tag_disc">Disc</string>
+    <string name="tag_date">Date</string>
+    <string name="tag_genre">Genre</string>
+    <string name="tag_composer">Composer</string>
+    <string name="tag_comment">Comment</string>
+    <string name="tag_cover">Cover art</string>
 </resources>

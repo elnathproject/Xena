@@ -9,6 +9,7 @@ Clean status bar (demo mode), settings filled in with example values, then the r
 test server, the library, an album playing and the media controls in the notification shade.
 """
 import os
+import re
 import subprocess
 import sys
 import time
@@ -151,6 +152,7 @@ def main():
     find(text=ALBUM)
     shot(out, "1-library.png")
 
+    info(out)
     tap(text=ALBUM)
     tap(text=TRACK)
     time.sleep(25)  # let the cover load and the progress bar move
@@ -278,6 +280,87 @@ def formats(out):
         shot(out, f"9-format-{i + 1}.png")
         sh("input keyevent KEYCODE_MEDIA_NEXT")
         sh("input keyevent KEYCODE_MEDIA_PLAY")
+
+
+def ffmpeg_stats(path):
+    """The statistics of a file according to ffmpeg: the reference for those of Xena."""
+    r = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", path, "-map", "0:a", "-af",
+                        "ebur128=peak=true:framelog=verbose:metadata=1,ametadata=print:file=-,astats=measure_perchannel=none",
+                        "-f", "null", "-"], capture_output=True, text=True, check=True)
+    def top(key):
+        return max(float(v) for v in re.findall(rf"lavfi\.r128\.{key}=(-?[\d.]+)", r.stdout))
+    summary = r.stderr[r.stderr.rindex("Summary:"):]
+    return {
+        "True peak": float(re.search(r"Peak:\s+(-?[\d.]+) dBFS", summary)[1]),
+        "RMS": float(re.search(r"RMS level dB: (-?[\d.]+)", r.stderr)[1]),
+        "LUFS-M (maximum)": top("M"),
+        "LUFS-S (maximum)": top("S"),
+        "LUFS-I": float(re.search(r"I:\s+(-?[\d.]+) LUFS", summary)[1]),
+        "LRA": float(re.search(r"LRA:\s+(-?[\d.]+) LU", summary)[1]),
+    }
+
+
+def info_rows():
+    """The lines of the info popup on screen: name → value."""
+    root = dump()
+    if root is None:
+        return {}
+    texts = [(n.get("resource-id", "").rsplit("/", 1)[-1], n.get("text") or "") for n in root.iter("node")]
+    texts = [t for t in texts if t[0] in ("info_label", "info_value")]
+    return {a[1]: b[1] for a, b in zip(texts, texts[1:]) if a[0] == "info_label" and b[0] == "info_value"}
+
+
+def info(out):
+    """0.9.0: press and hold a track → Info → Calculate statistics, compared with ffmpeg."""
+    lib = os.path.join(os.environ["RUNNER_TEMP"], "shots", "lib", "Info")
+    os.makedirs(lib, exist_ok=True)
+    # noise whose level changes, with the right channel lower than the left one
+    noise = ("anoisesrc=c=pink:r={r}:a=0.7:d=40:seed=7,volume='if(lt(t,12),0.15,if(lt(t,28),0.8,0.35))':eval=frame,"
+             "pan=stereo|c0=c0|c1=0.6*c0")
+    tags = ["-metadata", "title=Level test", "-metadata", "artist=Elm Quartet", "-metadata", "date=2025"]
+    cases = [  # name, sample rate, codec, (rate, depth) to find in the popup
+        ("1 - WAV 24.wav", 48000, ["-c:a", "pcm_s24le"], ("48 kHz", "24 bits")),
+        ("2 - FLAC 24.flac", 96000, ["-c:a", "flac", "-sample_fmt", "s32"], ("96 kHz", "24 bits")),
+        ("3 - MP3.mp3", 44100, ["-c:a", "libmp3lame", "-b:a", "320k"], ("44.1 kHz", "None (lossy format)")),
+        ("4 - AAC.m4a", 44100, ["-c:a", "aac", "-b:a", "256k"], ("44.1 kHz", "None (lossy format)")),
+        ("5 - Opus.opus", 48000, ["-c:a", "libopus", "-b:a", "192k"], ("48 kHz", "None (lossy format)")),
+        ("6 - Vorbis.ogg", 44100, ["-c:a", "libvorbis", "-q:a", "8"], ("44.1 kHz", "None (lossy format)")),
+        ("7 - AIFF 24.aiff", 44100, ["-c:a", "pcm_s24be", "-write_id3v2", "1"], ("44.1 kHz", "24 bits")),
+        ("8 - WavPack 16.wv", 44100, ["-c:a", "wavpack", "-sample_fmt", "s16p"], ("44.1 kHz", "16 bits")),
+    ]
+    for name, rate, codec, _ in cases:
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", noise.format(r=rate), *tags, *codec,
+                        os.path.join(lib, name)], check=True)
+    tap(rid="menu")
+    tap(text="Refresh", exact=True)
+    tap(text="Info", exact=True)  # the folder
+    wrong = []
+    for name, _, _, (rate, depth) in cases:
+        x, y = find(text=name.rsplit(".", 1)[0])
+        sh(f"input swipe {x} {y} {x} {y} 900")  # press and hold
+        tap(text="Info", exact=True)
+        find(rid="info_calculate")
+        rows = info_rows()
+        print(name, rows)
+        expected = {"File name": name, "Duration": "0:40", "Sample rate": rate, "Bit depth": depth,
+                    "Title": "Level test", "Artist": "Elm Quartet", "Date": "2025"}
+        wrong += [f"{name}: {k} is {rows.get(k)!r}, not {v!r}" for k, v in expected.items() if rows.get(k) != v]
+        shot(out, f"14-info-{name[0]}.png")
+        start = time.time()
+        tap(rid="info_calculate")
+        find(text="LUFS-I", timeout=120)
+        rows = info_rows()
+        print(f"{name}: {time.time() - start:.1f} s", rows)
+        shot(out, f"14-info-{name[0]}-stats.png")
+        for k, v in ffmpeg_stats(os.path.join(lib, name)).items():
+            mine = float(rows.get(k, "nan").split(" ")[0].replace("−", "-"))
+            print(f"    {k}: Xena {mine}, ffmpeg {v}")
+            if not abs(mine - v) <= (0.3 if k == "True peak" else 0.15):
+                wrong.append(f"{name}: {k} is {mine}, ffmpeg says {v}")
+        tap(text="Close", exact=True)
+    if wrong:
+        raise SystemExit("info:\n" + "\n".join(wrong))
+    tap(text="cloud.example.com", exact=True)  # back to the root
 
 
 def nodes(rid):
