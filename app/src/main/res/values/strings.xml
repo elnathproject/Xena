@@ -61,7 +61,7 @@
     <string name="saved">Settings saved.</string>
     <string name="cert_switch">Trust a personal certificate for this server</string>
     <string name="cert_explain">For a server of your own with a certificate you made yourself, for example a Raspberry Pi at home. Xena accepts only that certificate, and only for this server: every other connection is checked as usual.</string>
-    <string name="cert_none">No certificate saved yet. Import it from a file, or press Test connection to see the one of the server.</string>
+    <string name="cert_none">No certificate saved yet. Import it from a file, or press Test the connection to see the one of the server.</string>
     <string name="cert_in_use">Certificate of %1$s, SHA-256:\n%2$s</string>
     <string name="cert_not_saved_yet">Not saved yet: press Save to keep it.</string>
     <string name="cert_import">Import from file</string>
@@ -122,9 +122,9 @@
     <string name="err_unreachable">Server unreachable: %1$s. Check the address and the connection.</string>
     <string name="err_timeout">The server %1$s does not answer (timed out).</string>
     <string name="err_tls">Secure connection with %1$s failed.</string>
-    <string name="err_cert_not_saved">%1$s uses a certificate the phone does not recognise, and no personal certificate is saved for it. In the settings, press Test connection to see it and trust it.</string>
-    <string name="err_cert_changed">The certificate of %1$s has changed and is not trusted. New SHA-256 fingerprint: %2$s. To accept it, press Test connection in the settings and confirm.</string>
-    <string name="err_cert_expired">The saved certificate of %1$s expired on %2$s. Renew it on the server, then trust the new one with Test connection.</string>
+    <string name="err_cert_not_saved">%1$s uses a certificate the phone does not recognise, and no personal certificate is saved for it. In the settings, press Test the connection to see it and trust it.</string>
+    <string name="err_cert_changed">The certificate of %1$s has changed and is not trusted. New SHA-256 fingerprint: %2$s. To accept it, press Test the connection in the settings and confirm.</string>
+    <string name="err_cert_expired">The saved certificate of %1$s expired on %2$s. Renew it on the server, then trust the new one with Test the connection.</string>
     <string name="err_cert_not_yet_valid">The saved certificate of %1$s is valid only from %2$s: check the date of the phone.</string>
     <string name="err_network">Network error (%1$s).</string>
     <string name="err_unreadable_response">Unreadable server response.</string>

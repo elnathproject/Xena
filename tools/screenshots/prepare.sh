@@ -8,7 +8,10 @@
 #    dnsmasq resolves to 10.0.2.2 (the host seen from the emulator, started with -dns-server 127.0.0.2);
 #  - a debug overlay, picked up by app/build.gradle.kts through XENA_SCREENSHOT_DIR, that makes the
 #    debug APK trust that authority (Xena only accepts WebDAV over HTTPS);
-#  - an rclone WebDAV server on https://127.0.0.1:8443/, left running in the background.
+#  - an rclone WebDAV server on https://127.0.0.1:8443/, left running in the background;
+#  - for the personal certificate (0.8.0), two more on ports 8444 and 8445 with two self-signed
+#    certificates that the debug APK does not trust and that have no name in the SAN field, as many
+#    made at home; pi.example.com resolves to the host too.
 # Needs ffmpeg, openssl, rclone and dnsmasq.  Usage: bash prepare.sh <work folder>
 set -euo pipefail
 W=${1:?work folder}
@@ -83,7 +86,16 @@ nohup rclone serve webdav "$W/lib" --addr 127.0.0.1:8443 --cert "$W/cert/server.
   > "$W/rclone.log" 2>&1 &
 for _ in $(seq 20); do curl -sf --cacert "$W/cert/ca.pem" -X PROPFIND -H "Depth: 1" https://127.0.0.1:8443/ >/dev/null && break; sleep 1; done
 curl -sf --cacert "$W/cert/ca.pem" -X PROPFIND -H "Depth: 1" https://127.0.0.1:8443/ | grep -io "<d:href>[^<]*" | head
+# --- the same library behind two self-signed certificates, for the personal certificate
+for n in 1 2; do
+  openssl req -x509 -newkey rsa:2048 -nodes -keyout "$W/cert/pi$n.key" -out "$W/cert/pi$n.pem" -days 2 \
+    -subj "/CN=raspberrypi" 2>/dev/null
+  nohup rclone serve webdav "$W/lib" --addr 127.0.0.1:844$((3 + n)) --cert "$W/cert/pi$n.pem" --key "$W/cert/pi$n.key" \
+    --dir-cache-time 1s > "$W/rclone-pi$n.log" 2>&1 &
+done
+openssl x509 -in "$W/cert/pi1.pem" -noout -fingerprint -sha256 | cut -d= -f2 > "$W/pi1.fingerprint"
+for _ in $(seq 20); do curl -sfk -X PROPFIND -H "Depth: 1" https://127.0.0.1:8445/ >/dev/null && break; sleep 1; done
 # --- DNS for the emulator: cloud.example.com is the test server, everything else goes on to 8.8.8.8
 sudo dnsmasq --listen-address=127.0.0.2 --bind-interfaces --port=53 --no-resolv --server=8.8.8.8 \
-  --address=/cloud.example.com/10.0.2.2 --pid-file="$W/dnsmasq.pid"
+  --address=/cloud.example.com/10.0.2.2 --address=/pi.example.com/10.0.2.2 --pid-file="$W/dnsmasq.pid"
 echo "XENA_SCREENSHOT_DIR=$W/overlay" >> "${GITHUB_ENV:-/dev/null}"

@@ -19,6 +19,8 @@ SERVER = "https://cloud.example.com:8443/"
 EXAMPLE_URL = "https://cloud.example.com/music/"
 ALBUM = "Elm Quartet - Night Studies"
 TRACK = "Glass Garden"
+PI = "https://pi.example.com:8444/"  # self-signed certificate (prepare.sh)
+PI_CHANGED = "https://pi.example.com:8445/"  # the same host name, another self-signed certificate
 
 
 def adb(*args, check=True):
@@ -223,6 +225,7 @@ def main():
     shot(out, "8-restored.png")
     formats(out)
     gapless(out)
+    personal_cert(out)
 
 
 def tap_if(text, timeout=8):
@@ -416,6 +419,57 @@ def gapless(out):
         print(f"gapless {k}: {len(v)}")
         for l in v:
             print("   ", l[:300])
+
+
+def personal_cert(out):
+    """
+    0.8.0: a server with a self-signed certificate and no name in it. Refused with the switch off;
+    with the switch on, Test the connection shows the certificate and, once trusted, connects. A
+    different certificate on the same host is refused as changed. Then browsing and playback.
+    """
+    fingerprint = open(os.path.join(os.environ["RUNNER_TEMP"], "shots", "pi1.fingerprint")).read().strip()
+    sh("input keyevent KEYCODE_MEDIA_PAUSE")
+    time.sleep(2)
+    tap(rid="menu")
+    tap(text="Settings", exact=True)
+    type_into("dav_url", PI, clear=True)
+    hide_keyboard()
+    tap(rid="test", scroll=True)
+    find(text="Secure connection with pi.example.com failed", scroll=True)
+    shot(out, "14-cert-refused.png")
+    tap(rid="cert_switch", scroll=True)
+    tap(rid="test", scroll=True)
+    find(text="Trust this certificate?")
+    find(text=fingerprint)
+    shot(out, "14-cert-dialog.png")
+    tap(text="Trust", exact=True)
+    find(text="Connection successful", scroll=True)
+    shot(out, "14-cert-trusted.png")
+
+    # the same host with another certificate: shown as changed, refused when not confirmed
+    type_into("dav_url", PI_CHANGED, clear=True)
+    hide_keyboard()
+    tap(rid="test", scroll=True)
+    find(text="The certificate of pi.example.com has changed")
+    shot(out, "14-cert-changed.png")
+    tap(text="Cancel", exact=True)
+    find(text="has changed and is not trusted", scroll=True)
+
+    # back to the first server, saved: browsing (OkHttp) and playback (OkHttp data source)
+    type_into("dav_url", PI, clear=True)
+    hide_keyboard()
+    tap(rid="save", scroll=True)
+    tap(text=ALBUM)
+    tap(text=TRACK)
+    time.sleep(12)
+    sh("input keyevent KEYCODE_MEDIA_PAUSE")
+    time.sleep(2)
+    title, position = node_text("now_playing"), node_text("time_position")
+    print(f"personal certificate: title={title!r} position={position!r}")
+    if not title or TRACK not in title or not position or position < "0:05":
+        shot(out, "14-cert-play-fail.png")
+        raise SystemExit("the track of the server with the personal certificate does not play")
+    shot(out, "14-cert-playing.png")
 
 
 if __name__ == "__main__":

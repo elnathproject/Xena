@@ -57,7 +57,7 @@
     <string name="saved">Impostazioni salvate.</string>
     <string name="cert_switch">Accetta un certificato personale per questo server</string>
     <string name="cert_explain">Per un server tuo con un certificato creato da te, per esempio una Raspberry Pi in casa. Xena accetta solo quel certificato e solo per questo server: tutte le altre connessioni sono verificate come sempre.</string>
-    <string name="cert_none">Nessun certificato salvato. Importalo da un file oppure premi Prova connessione per vedere quello del server.</string>
+    <string name="cert_none">Nessun certificato salvato. Importalo da un file oppure premi Prova la connessione per vedere quello del server.</string>
     <string name="cert_in_use">Certificato di %1$s, SHA-256:\n%2$s</string>
     <string name="cert_not_saved_yet">Non ancora salvato: premi Salva per tenerlo.</string>
     <string name="cert_import">Importa da file</string>
@@ -118,9 +118,9 @@
     <string name="err_unreachable">Server irraggiungibile: %1$s. Controlla l\'indirizzo e la connessione.</string>
     <string name="err_timeout">Il server %1$s non risponde (tempo scaduto).</string>
     <string name="err_tls">Connessione sicura con %1$s non riuscita.</string>
-    <string name="err_cert_not_saved">%1$s usa un certificato che il telefono non riconosce e per questo server non è salvato un certificato personale. Nelle impostazioni premi Prova connessione per vederlo e accettarlo.</string>
-    <string name="err_cert_changed">Il certificato di %1$s è cambiato e non è accettato. Nuova impronta SHA-256: %2$s. Per accettarlo premi Prova connessione nelle impostazioni e conferma.</string>
-    <string name="err_cert_expired">Il certificato salvato di %1$s è scaduto il %2$s. Rinnovalo sul server, poi accetta quello nuovo con Prova connessione.</string>
+    <string name="err_cert_not_saved">%1$s usa un certificato che il telefono non riconosce e per questo server non è salvato un certificato personale. Nelle impostazioni premi Prova la connessione per vederlo e accettarlo.</string>
+    <string name="err_cert_changed">Il certificato di %1$s è cambiato e non è accettato. Nuova impronta SHA-256: %2$s. Per accettarlo premi Prova la connessione nelle impostazioni e conferma.</string>
+    <string name="err_cert_expired">Il certificato salvato di %1$s è scaduto il %2$s. Rinnovalo sul server, poi accetta quello nuovo con Prova la connessione.</string>
     <string name="err_cert_not_yet_valid">Il certificato salvato di %1$s è valido solo dal %2$s: controlla la data del telefono.</string>
     <string name="err_network">Errore di rete (%1$s).</string>
     <string name="err_unreadable_response">Risposta del server non leggibile.</string>
