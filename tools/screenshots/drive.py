@@ -596,9 +596,9 @@ def analyzer(out):
         tap(text=old, exact=True)
         tap(text=new, exact=True)
 
-    def swipe(size=(1080, 2400)):
-        w, h = size
-        sh(f"input swipe {int(w * 0.85)} {h // 2} {int(w * 0.15)} {h // 2} 120")
+    def swipe():
+        # not faster: the emulator would send only the two ends of the movement
+        sh("input swipe 918 1200 162 1200 400")
         time.sleep(1.5)
 
     def number(text):
@@ -637,7 +637,7 @@ def analyzer(out):
         raise SystemExit("wrong peak meter")
     tap(text="Reset", exact=True)
     for _ in range(4):
-        sh("input swipe 160 1200 920 1200 120")
+        sh("input swipe 160 1200 920 1200 400")
         time.sleep(1.5)
     choose("Raw", "1/6 octave")
     choose("0 dB/octave", "4.5 dB/octave")
@@ -647,7 +647,7 @@ def analyzer(out):
     sh("input keyevent KEYCODE_MEDIA_PLAY")
     time.sleep(8)
     shot(out, "8-spectrum.png")
-    sh("input swipe 918 1200 162 1200 120")
+    sh("input swipe 918 1200 162 1200 400")
     time.sleep(3)
     print(sh(f"top -b -n 1 -o %CPU,ARGS | grep {PKG} | head -2"))
     shot(out, "9-correlation.png")
@@ -661,7 +661,7 @@ def analyzer(out):
     if not (node_text("analyzer_reading") or "").startswith("Highest true peak"):
         raise SystemExit("another page after turning the phone")
     for name in ("scope", "goniometer", "correlation", "spectrum"):
-        sh("input swipe 360 540 2040 540 120")
+        sh("input swipe 360 540 2040 540 400")
         time.sleep(1.5)
         shot(out, f"17-analyzer-wide-{name}.png")
     tap(rid="analyzer_rotate")
