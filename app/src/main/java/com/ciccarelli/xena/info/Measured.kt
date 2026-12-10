@@ -38,10 +38,10 @@ data class Measured(val stats: Stats, val durationUs: Long) {
             )
         }
 
-        private fun curve(levels: String, peakAt: String): Curve? = Curve(
-            levels.chunked(2).map { (it.toIntOrNull(36) ?: return null) / 10.0 + CURVE_ZERO },
-            peakAt.toDoubleOrNull() ?: return null,
-        )
+        private fun curve(levels: String, peakAt: String): Curve? {
+            val values = levels.chunked(2).map { (it.toIntOrNull(36) ?: return null) / 10.0 + CURVE_ZERO }
+            return Curve(values, peakAt.toDoubleOrNull() ?: return null)
+        }
     }
 }
 
