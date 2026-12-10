@@ -4,6 +4,7 @@
  */
 package com.ciccarelli.xena
 
+import com.ciccarelli.xena.info.Curve
 import com.ciccarelli.xena.info.Measured
 import com.ciccarelli.xena.info.Stats
 import com.ciccarelli.xena.info.StatsCsv
@@ -25,6 +26,19 @@ class MeasuredTest {
         for (bad in listOf("", "1", "2 " + track.encode().substringAfter(' '), track.encode() + " 3", "1 a b c d e f g")) {
             assertNull(bad, Measured.decode(bad))
         }
+    }
+
+    @Test
+    fun curveSavedAndReadBack() {
+        val levels = listOf(-70.0, -33.3, -14.0, -0.1, 4.2)
+        val m = track.copy(stats = track.stats.copy(curve = Curve(levels, 0.625)))
+        val back = Measured.decode(m.encode())!!
+        assertEquals(m.copy(stats = track.stats), back.copy(stats = back.stats.copy(curve = null)))
+        assertEquals(0.625, back.stats.curve!!.peakAt, 0.0)
+        assertEquals(levels.size, back.stats.curve!!.levels.size)
+        levels.forEachIndexed { i, v -> assertEquals(v, back.stats.curve!!.levels[i], 1e-9) }
+        // the results of the versions before 0.12.0
+        assertNull(Measured.decode(track.encode())!!.stats.curve)
     }
 
     @Test

@@ -93,6 +93,8 @@ Press and hold a track → **Info** shows the file name, format, average bitrate
 | LRA (LU) | The loudness range: how far apart the quiet and the loud parts are. |
 | Streaming | How far LUFS-I is from −14 LUFS, the level Spotify, YouTube, Tidal and Amazon Music bring the tracks to: a louder track is turned down by that much. Apple Music uses −16 LUFS, so there the track is turned down 2 dB more. |
 
+**Loudness along the track.** Below the values, a graph of the LUFS-S from the beginning to the end, with the LUFS-I as a dashed line and the highest true peak in red. Put a finger on it to read time and level, and lift it to play the track from there. Tracks shorter than 3 seconds have no graph. The results saved by a version before 0.12.0 do not include it: press **Calculate again**.
+
 **A whole folder.** ⋮ → **Statistics of this folder**, or press and hold a folder → **Statistics of the folder**. The tracks are in a table, with the range of their LUFS-I and the highest true peak. **Calculate** measures the missing ones. Only the tracks directly in the folder are listed, not those of its subfolders. The calculation goes on while the table is open, one track at a time, and can be stopped and resumed. A tap on a track opens its info. The CSV file has all the values (duration, true peak, RMS, LUFS-M, LUFS-S, LUFS-I, LRA, distance from −14 LUFS), with commas and decimal points.
 
 **Saved results.** Every result stays on the phone, so a track is read only once. If the size or the date of the file changes, for example after exporting a new version of a mix under the same name, Xena measures it again.
@@ -101,7 +103,7 @@ The measurements follow ITU-R BS.1770-4, EBU Tech 3341 and EBU Tech 3342, and de
 
 ## Analyzer
 
-Five live graphs of what is playing, opened with the bars button in the expanded player. Swipe sideways to go from one to the next. They work upright and sideways (the turning arrow rotates the screen also when the automatic rotation is off), stop with the music and follow what you hear. They always measure **the original sound of the track, before the headphone correction**, at its full bit depth.
+Six live graphs of what is playing, opened with the bars button in the expanded player. Swipe sideways to go from one to the next. They work upright and sideways (the turning arrow rotates the screen also when the automatic rotation is off), stop with the music and follow what you hear. They always measure **the original sound of the track, before the headphone correction**, at its full bit depth.
 
 - **Spectrum:** peak and RMS curves, together or one at a time; 0 dB is a full-scale sine. Hold a finger on the graph to stop it and read frequency, note and level. The choices under the graph:
   - **Speed:** Fast, Normal, Gentle, Slow, or Infinite, which keeps the highest peaks and the average of the track until it ends or you press **Reset**.
@@ -112,6 +114,7 @@ Five live graphs of what is playing, opened with the bars button in the expanded
 - **Goniometer:** each pair of samples is a point. A vertical line is mono, a horizontal one opposite phase, a round cloud a wide stereo image. The size follows the level.
 - **Stereo scope:** how loud the sound is in each direction, from left to right. The red corners are sounds in opposite phase.
 - **Peak meter:** true peak of each channel (amber, with the highest of the last 1.5 seconds as a line) and RMS (violet). The line above gives the highest true peak of the track, until **Reset**.
+- **Loudness:** LUFS-M (400 ms), LUFS-S (3 s) and LUFS-I, with the highest values reached, the LRA and a dashed line at −14 LUFS. LUFS-I and LRA start when you open the analyzer, at each new track and with **Reset**, so they describe the part you have heard: the line above says how long it is. For the whole track use **Calculate statistics**.
 
 The choices of the spectrum are inspired by those of analyzers such as TDR Prism, but the code and the exact speeds are Xena's own. The size and the window of the FFT follow [Open Spectrum Analyzer](https://github.com/hamelatoire-plugins/open-spectrum-analyzer) (GPL-3.0-or-later).
 

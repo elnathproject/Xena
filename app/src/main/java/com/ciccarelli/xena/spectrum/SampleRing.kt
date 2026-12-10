@@ -13,9 +13,9 @@ import kotlin.math.abs
  */
 class SampleRing(private val capacity: Int) {
     /** From [frame] on, until the next stretch: samples at [rate], the first one heard at [timeUs]. */
-    private class Stretch(val frame: Long, val timeUs: Long, val rate: Int)
+    private class Stretch(val frame: Long, val timeUs: Long, val rate: Int, val mono: Boolean)
 
-    class Moment(val rate: Int, val frame: Long)
+    class Moment(val rate: Int, val frame: Long, val mono: Boolean)
 
     private val left = FloatArray(capacity)
     private val right = FloatArray(capacity)
@@ -26,8 +26,8 @@ class SampleRing(private val capacity: Int) {
     @Synchronized
     fun write(samples: FloatArray, frames: Int, channels: Int, rate: Int, timeUs: Long) {
         val last = stretches.lastOrNull()
-        if (last == null || last.rate != rate || abs(timeOf(last, written) - timeUs) > TOLERANCE_US) {
-            stretches.addLast(Stretch(written, timeUs, rate))
+        if (last == null || last.rate != rate || last.mono != (channels == 1) || abs(timeOf(last, written) - timeUs) > TOLERANCE_US) {
+            stretches.addLast(Stretch(written, timeUs, rate, channels == 1))
         }
         val second = if (channels > 1) 1 else 0
         for (f in 0 until frames) {
@@ -47,7 +47,7 @@ class SampleRing(private val capacity: Int) {
 
     /** The sound heard at [timeUs]: its sample rate and its place among the samples; null if it is not here. */
     @Synchronized
-    fun find(timeUs: Long): Moment? = stretchAt(timeUs)?.let { Moment(it.rate, frameAt(it, timeUs)) }
+    fun find(timeUs: Long): Moment? = stretchAt(timeUs)?.let { Moment(it.rate, frameAt(it, timeUs), it.mono) }
 
     /**
      * [size] samples from the frame [from] on, of the same sound as [moment]. Where there is none,

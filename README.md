@@ -6,7 +6,7 @@ Your mixes, masters and references are already in a folder somewhere: a bucket, 
 
 - **[Your folder, from anywhere](#your-folder-from-anywhere).** Straight from S3 or WebDAV, or from the phone.
 - **[Full statistics](#full-statistics).** LUFS, true peak, RMS and loudness range of a track or of a whole album.
-- **[Monitoring](#monitoring).** Spectrum, phase correlation, goniometer, stereo scope and peak meter, live, and the correction of your headphones.
+- **[Monitoring](#monitoring).** Spectrum, phase correlation, goniometer, stereo scope, peak meter and LUFS, live, and the correction of your headphones.
 
 <p align="center">
   <img src="docs/screenshots/2-playing.png" width="240" alt="An album in a WebDAV folder, with a track playing">
@@ -37,6 +37,7 @@ Press and hold a track → **Info** → **Calculate statistics**. Xena reads the
 | **True peak** | The real peak, also between one sample and the next |
 | **RMS** | The average level |
 | **LRA** | How far apart the quiet and the loud parts are |
+| **Loudness along the track** | A graph of the LUFS-S: how much the chorus rises, where the highest peak is. Tap it to listen from there |
 | **Streaming** | How much the track would be turned down at −14 LUFS, or how far below it is |
 
 <img src="docs/screenshots/7-folder-statistics.png" width="240" align="right" alt="Statistics of a folder: LUFS-I, true peak and LRA of each track">
@@ -62,12 +63,14 @@ The bars button in the player opens the analyzer on the whole screen, upright or
 - **Goniometer** for the shape of the stereo image.
 - **Stereo scope** for how loud the sound is in each direction.
 - **Peak meter** with true peak and RMS of each channel.
+- **Loudness** with LUFS-M, LUFS-S and LUFS-I of the part you are listening to.
 
 <p align="center">
-  <img src="docs/screenshots/9-correlation.png" width="190" alt="Phase correlation at each frequency">
-  <img src="docs/screenshots/10-goniometer.png" width="190" alt="Goniometer">
-  <img src="docs/screenshots/11-stereo-scope.png" width="190" alt="Stereo scope">
-  <img src="docs/screenshots/12-peak-meter.png" width="190" alt="Peak meter of the two channels">
+  <img src="docs/screenshots/9-correlation.png" width="155" alt="Phase correlation at each frequency">
+  <img src="docs/screenshots/10-goniometer.png" width="155" alt="Goniometer">
+  <img src="docs/screenshots/11-stereo-scope.png" width="155" alt="Stereo scope">
+  <img src="docs/screenshots/12-peak-meter.png" width="155" alt="Peak meter of the two channels">
+  <img src="docs/screenshots/13-loudness.png" width="155" alt="Live LUFS-M, LUFS-S and LUFS-I">
 </p>
 
 The graphs always show the original sound of the track, before the headphone correction.

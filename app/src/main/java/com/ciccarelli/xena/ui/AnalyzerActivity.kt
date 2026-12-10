@@ -28,6 +28,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.PagerSnapHelper
 import androidx.recyclerview.widget.RecyclerView
 import com.ciccarelli.xena.R
+import com.ciccarelli.xena.info.Loudness
 import com.ciccarelli.xena.playback.PlaybackService
 import com.ciccarelli.xena.playback.SoundTap
 import com.ciccarelli.xena.spectrum.Channel
@@ -46,7 +47,7 @@ import kotlin.concurrent.thread
 
 /**
  * Measurements of what is playing, on the whole screen, upright or sideways: spectrum, phase
- * correlation, goniometer, stereo scope and peak meter, one per page, turned with a swipe. The
+ * correlation, goniometer, stereo scope, peak meter and loudness, one per page, turned with a swipe. The
  * sound is the original one of the track, without the headphone correction (SoundTap). The chips
  * at the bottom are the settings of the page on screen; they are kept, and so is the page.
  */
@@ -57,6 +58,7 @@ class AnalyzerActivity : ComponentActivity() {
         GONIOMETER(R.string.goniometer),
         SCOPE(R.string.stereo_scope),
         METER(R.string.peak_meter),
+        LOUDNESS(R.string.loudness),
     }
 
     private data class Settings(
@@ -76,6 +78,7 @@ class AnalyzerActivity : ComponentActivity() {
     private lateinit var goniometer: GoniometerView
     private lateinit var scope: StereoScopeView
     private lateinit var meter: PeakMeterView
+    private lateinit var loudness: LoudnessView
     private var page = Page.SPECTRUM
     private var cursor: SpectrumView.Cursor? = null
     private var values: Values? = null
@@ -90,10 +93,13 @@ class AnalyzerActivity : ComponentActivity() {
     @Volatile private var startOver = false
 
     /** The numbers of the line above the graph. */
-    private class Values(val correlation: Float, val left: Float, val right: Float)
+    private class Values(val correlation: Float, val left: Float, val right: Float, val integrated: Double?, val measuredUs: Long)
 
     /** Asks for the highest peaks to start over. */
     @Volatile private var newTop = false
+
+    /** Asks for the loudness to start over. */
+    @Volatile private var newLoudness = false
 
     private var run: Run? = null
 
@@ -120,6 +126,7 @@ class AnalyzerActivity : ComponentActivity() {
         goniometer = GoniometerView(this)
         scope = StereoScopeView(this)
         meter = PeakMeterView(this)
+        loudness = LoudnessView(this)
         page = saved("page", Page.SPECTRUM)
         titleView = findViewById(R.id.analyzer_title)
         reading = findViewById(R.id.analyzer_reading)
@@ -141,7 +148,13 @@ class AnalyzerActivity : ComponentActivity() {
         reset.setText(R.string.spectrum_reset)
         reset.setTextColor(getColor(R.color.xena_accent))
         reset.setTag(R.id.analyzer_chips, emptySet<Page>())
-        reset.setOnClickListener { if (page == Page.METER) newTop = true else startOver = true }
+        reset.setOnClickListener {
+            when (page) {
+                Page.METER -> newTop = true
+                Page.LOUDNESS -> newLoudness = true
+                else -> startOver = true
+            }
+        }
         chips.addView(reset)
         spectrum.onCursor = {
             cursor = it
@@ -167,9 +180,9 @@ class AnalyzerActivity : ComponentActivity() {
         findViewById<View>(R.id.analyzer_close).setOnClickListener { finish() }
     }
 
-    /** The pages are five views made once, and all of them kept. */
+    /** The pages are views made once, and all of them kept. */
     private fun setUpPages() {
-        val views = listOf(spectrum, correlation, goniometer, scope, meter)
+        val views = listOf(spectrum, correlation, goniometer, scope, meter, loudness)
         views.forEachIndexed { i, v ->
             v.contentDescription = getString(Page.values()[i].title)
             v.layoutParams = RecyclerView.LayoutParams(RecyclerView.LayoutParams.MATCH_PARENT, RecyclerView.LayoutParams.MATCH_PARENT)
@@ -289,10 +302,10 @@ class AnalyzerActivity : ComponentActivity() {
         },
     )
 
-    /** The highest peaks of the meter and the infinite speed need a way to start over. */
+    /** The highest peaks, the loudness and the infinite speed need a way to start over. */
     private fun updateReset() {
         val infinite = settings.speed == Speed.INFINITE && (page == Page.SPECTRUM || page == Page.CORRELATION)
-        reset.visibility = if (page == Page.METER || infinite) View.VISIBLE else View.GONE
+        reset.visibility = if (page == Page.METER || page == Page.LOUDNESS || infinite) View.VISIBLE else View.GONE
     }
 
     private fun updateReading() {
@@ -301,6 +314,13 @@ class AnalyzerActivity : ComponentActivity() {
         val text = when (page) {
             Page.SPECTRUM -> if (c != null) describe(c) else getString(R.string.spectrum) + " · " + getString(R.string.spectrum_hint)
             Page.METER -> if (v == null) getString(page.title) else getString(R.string.peak_meter_top, dbtp(v.left), dbtp(v.right))
+            // the integrated loudness is that of the part heard: say how long it is
+            Page.LOUDNESS -> if (v == null) {
+                getString(page.title)
+            } else {
+                val i = v.integrated
+                getString(R.string.loudness_reading, if (i == null || i < -70) "−∞" else tenths(i), clock(v.measuredUs))
+            }
             else -> getString(page.title) + if (v == null || v.correlation.isNaN()) "" else " · " + signed(v.correlation)
         }
         if (reading.text.toString() != text) reading.text = text
@@ -344,6 +364,7 @@ class AnalyzerActivity : ComponentActivity() {
                     // one track at a time
                     if (settings.speed == Speed.INFINITE) startOver = true
                     newTop = true
+                    newLoudness = true
                 }
             })
             update()
@@ -381,6 +402,12 @@ class AnalyzerActivity : ComponentActivity() {
         val right = FloatArray(SpectrumAnalyzer.MAX_SIZE)
         var analyzer: SpectrumAnalyzer? = null
         var levels: StereoMeter? = null
+        var loud: Loudness? = null
+        var loudRate = 0
+        var loudMono = false
+        var pairs = FloatArray(0)
+        var integrated: Double? = null
+        var range: Double? = null
         var measured: SampleRing.Moment? = null // the meter has read up to here
         var used: Settings? = null
         var last: Long? = null
@@ -398,6 +425,13 @@ class AnalyzerActivity : ComponentActivity() {
             val top = newTop
             newTop = false
             if (top) levels?.resetTop()
+            val again = newLoudness
+            newLoudness = false
+            if (again) {
+                loud = null
+                integrated = null
+                range = null
+            }
             val now = SoundTap.nowUs()
             var fresh = false
             val moment = if (now != null && (now != last || over)) ring.find(now) else null
@@ -414,7 +448,29 @@ class AnalyzerActivity : ComponentActivity() {
                 // the meters: every sample once, since the last time
                 val m = levels?.takeIf { it.sampleRate == rate } ?: StereoMeter(rate).also { levels = it }
                 val since = measured?.takeIf { it.rate == rate }?.let { moment.frame - it.frame }?.takeIf { it in 0L..left.size.toLong() } ?: (rate / 60L)
-                if (since > 0 && ring.read(moment, moment.frame - since, since.toInt(), left, right)) m.add(left, right, since.toInt())
+                if (since > 0 && ring.read(moment, moment.frame - since, since.toInt(), left, right)) {
+                    val count = since.toInt()
+                    m.add(left, right, count)
+                    val l = loud?.takeIf { loudRate == rate && loudMono == moment.mono }
+                        ?: Loudness(rate, if (moment.mono) 1 else 2, truePeak = false).also {
+                            loud = it
+                            loudRate = rate
+                            loudMono = moment.mono
+                            integrated = null
+                            range = null
+                        }
+                    if (moment.mono) {
+                        l.add(left, count)
+                    } else {
+                        if (pairs.size < 2 * count) pairs = FloatArray(2 * count)
+                        for (i in 0 until count) {
+                            pairs[2 * i] = left[i]
+                            pairs[2 * i + 1] = right[i]
+                        }
+                        l.add(pairs, count)
+                    }
+                    loudness.show(LoudnessView.Frame(l.momentary, l.shortTerm, integrated, l.topMomentary, l.topShortTerm, range))
+                }
                 measured = moment
                 val count = rate * CLOUD_MS / 1000
                 if (ring.read(moment, moment.frame - count, count, left, right)) goniometer.show(cloud(left, right, count, m.correlation))
@@ -435,9 +491,15 @@ class AnalyzerActivity : ComponentActivity() {
             used = s
             // the numbers change more slowly, to be readable
             val m = levels
-            if (m != null && (top || began - told > TELL_NANOS)) {
+            if (m != null && (top || again || began - told > TELL_NANOS)) {
                 told = began
-                val v = Values(m.correlation, m.left.top, m.right.top)
+                val l = loud
+                l?.soFar()?.let { (i, r) ->
+                    integrated = i
+                    range = r
+                }
+                loudness.show(LoudnessView.Frame(l?.momentary, l?.shortTerm, integrated, l?.topMomentary, l?.topShortTerm, range))
+                val v = Values(m.correlation, m.left.top, m.right.top, integrated, l?.let { it.measuredFrames * 1_000_000 / loudRate } ?: 0L)
                 runOnUiThread {
                     values = v
                     updateReading()

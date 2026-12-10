@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Views made in the code (InfoDialog). -->
+<resources>
+    <item name="curve" type="id" />
+    <item name="curve_note" type="id" />
+</resources>

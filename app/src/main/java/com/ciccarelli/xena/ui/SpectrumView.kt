@@ -86,6 +86,11 @@ class SpectrumView(context: Context) : GraphView(context) {
             trace(frame.hz, it)
             canvas.drawPath(path, peakLine)
         }
+        val shown = listOfNotNull(
+            frame.peak?.let { Item(R.color.xena_accent_light, R.string.spectrum_peak, bar = false) },
+            frame.rms?.let { Item(R.color.xena_violet, R.string.spectrum_rms) },
+        )
+        legend(canvas, right - 70 * density, edgeTop + 16 * density, *shown.toTypedArray())
         fingerX?.let { canvas.drawLine(it, edgeTop, it, bottom, cursorLine) }
         canvas.restore()
     }

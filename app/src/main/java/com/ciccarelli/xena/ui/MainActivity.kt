@@ -647,7 +647,8 @@ class MainActivity : ComponentActivity() {
     private fun showInfo(track: Library.Track, onMeasured: () -> Unit = {}) {
         val cfg = config ?: return
         info?.dismiss()
-        info = InfoDialog(this, track, MediaIds.of(where, track.key), StatsStore(this, cfg.id), onMeasured).also { it.show() }
+        info = InfoDialog(this, track, MediaIds.of(where, track.key), StatsStore(this, cfg.id), onMeasured) { ms -> playAt(track, ms) }
+            .also { it.show() }
     }
 
     /** Statistics of a folder of the list, which has to be read first. */
@@ -880,7 +881,7 @@ class MainActivity : ComponentActivity() {
 
     private fun count(plural: Int, n: Int) = if (n == 0) null else resources.getQuantityString(plural, n, n)
 
-    private fun playFrom(index: Int) {
+    private fun playFrom(index: Int, ms: Long = 0L, items: List<MediaItem> = content.tracks.map { mediaItem(it) }) {
         val c = controller
         if (c == null) {
             Toast.makeText(this, R.string.player_not_ready, Toast.LENGTH_SHORT).show()
@@ -888,14 +889,28 @@ class MainActivity : ComponentActivity() {
             return
         }
         askNotificationPermission()
-        c.setMediaItems(content.tracks.map { mediaItem(it) }, index, 0L)
+        c.setMediaItems(items, index, ms)
         c.prepare()
         c.play()
     }
 
-    /** A track of the folder on screen, as the player queues it; the album is the folder name. */
-    private fun mediaItem(track: Library.Track): MediaItem {
-        val album = Library.folderName(prefix).ifEmpty { config?.label.orEmpty() }
+    /** Plays [track] from a moment: where it is, if it is the one playing; otherwise as a tap on it does. */
+    private fun playAt(track: Library.Track, ms: Long) {
+        val c = controller
+        if (c != null && c.currentMediaItem?.mediaId == MediaIds.of(where, track.key)) {
+            c.seekTo(ms)
+            if (c.playbackState == Player.STATE_IDLE) c.prepare()
+            c.play()
+            return
+        }
+        val index = content.tracks.indexOfFirst { it.key == track.key }
+        // from the statistics of a folder that is not open, the track alone
+        if (index >= 0) playFrom(index, ms) else playFrom(0, ms, listOf(mediaItem(track, Library.parent(track.key))))
+    }
+
+    /** A track as the player queues it; the album is the name of its [folder], by default the one on screen. */
+    private fun mediaItem(track: Library.Track, folder: String = prefix): MediaItem {
+        val album = Library.folderName(folder).ifEmpty { config?.label.orEmpty() }
         return MediaItem.Builder()
             .setMediaId(MediaIds.of(where, track.key))
             .setMediaMetadata(MediaMetadata.Builder().setTitle(Library.title(track.name)).setAlbumTitle(album).build())

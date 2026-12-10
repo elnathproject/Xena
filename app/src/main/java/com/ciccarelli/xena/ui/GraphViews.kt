@@ -4,16 +4,23 @@
  */
 package com.ciccarelli.xena.ui
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Path
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import com.ciccarelli.xena.R
+import com.ciccarelli.xena.info.Curve
+import com.ciccarelli.xena.info.Streaming
 import com.ciccarelli.xena.spectrum.SpectrumPoints
 import com.ciccarelli.xena.spectrum.StereoMeter
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.ln
 import kotlin.math.max
@@ -44,6 +51,27 @@ abstract class GraphView(context: Context) : View(context) {
         this.color = context.getColor(color)
         this.alpha = alpha
     }
+
+    /** What the colours mean, in a line centred on [x]. The entries without a bar are drawn as a line. */
+    protected fun legend(canvas: Canvas, x: Float, baseline: Float, vararg items: Item) {
+        val mark = 10 * density
+        val gap = 5 * density
+        val space = 16 * density
+        val texts = items.map { context.getString(it.text) }
+        var at = x - (texts.sumOf { label.measureText(it).toDouble() }.toFloat() + items.size * (mark + gap) + (items.size - 1) * space) / 2
+        val align = label.textAlign
+        label.textAlign = Paint.Align.LEFT
+        items.forEachIndexed { i, item ->
+            val middle = baseline - label.textSize / 3
+            val half = (if (item.bar) mark / 2 else density)
+            canvas.drawRect(at, middle - half, at + mark, middle + half, fill(item.color))
+            canvas.drawText(texts[i], at + mark + gap, baseline, label)
+            at += mark + gap + label.measureText(texts[i]) + space
+        }
+        label.textAlign = align
+    }
+
+    protected class Item(val color: Int, val text: Int, val bar: Boolean = true)
 
     /** At the bottom of the view, from −1 (red side) to +1: returns the height it takes. */
     protected fun correlationBar(canvas: Canvas, value: Float): Float {
@@ -246,7 +274,7 @@ class PeakMeterView(context: Context) : GraphView(context) {
 
     override fun onDraw(canvas: Canvas) {
         val top = 10 * density
-        val bottom = height - 26 * density
+        val bottom = height - 48 * density
         val cx = width / 2f
         val gap = 22 * density // the scale, between the two channels
         val wide = min(90 * density, cx - gap - 12 * density)
@@ -258,7 +286,7 @@ class PeakMeterView(context: Context) : GraphView(context) {
         }
         fun channel(from: Float, name: Int, level: StereoMeter.Level?) {
             val to = from + wide
-            canvas.drawText(context.getString(name), (from + to) / 2, height - 8 * density, label)
+            canvas.drawText(context.getString(name), (from + to) / 2, bottom + 17 * density, label)
             canvas.drawRect(from, top, to, bottom, fill(R.color.xena_surface, 150))
             if (level == null) return
             canvas.drawRect(from, y(level.peak), to, bottom, fill(R.color.xena_accent))
@@ -273,11 +301,175 @@ class PeakMeterView(context: Context) : GraphView(context) {
         }
         channel(cx - gap - wide, R.string.analyzer_l, frame?.left)
         channel(cx + gap, R.string.analyzer_r, frame?.right)
+        legend(
+            canvas, cx, height - 8 * density,
+            Item(R.color.xena_accent, R.string.info_true_peak),
+            Item(R.color.xena_violet, R.string.spectrum_rms),
+            Item(R.color.xena_text, R.string.peak_meter_held, bar = false),
+        )
     }
 
     private companion object {
         const val TOP_DB = 3f
         const val BOTTOM_DB = -60f
         val SCALE = intArrayOf(3, 0, -3, -6, -10, -15, -20, -30, -40, -50, -60)
+    }
+}
+
+/**
+ * Loudness of what is playing: momentary (400 ms), short-term (3 s) and integrated since the
+ * measurement started, as bars with their numbers, and the −14 LUFS of the streaming services.
+ */
+class LoudnessView(context: Context) : GraphView(context) {
+    /** LUFS, and LU for [range]; null: not enough sound yet. */
+    class Frame(
+        val momentary: Double?,
+        val shortTerm: Double?,
+        val integrated: Double?,
+        val topMomentary: Double?,
+        val topShortTerm: Double?,
+        val range: Double?,
+    )
+
+    @Volatile private var frame: Frame? = null
+    private val number = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = context.getColor(R.color.xena_text)
+        textSize = 22 * density
+        textAlign = Paint.Align.CENTER
+    }
+    private val target = line(R.color.xena_text, 1f).apply { pathEffect = DashPathEffect(floatArrayOf(5 * density, 4 * density), 0f) }
+
+    /** From any thread. */
+    fun show(f: Frame) {
+        frame = f
+        postInvalidateOnAnimation()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val left = 30 * density
+        val right = width - 40 * density
+        val top = 10 * density
+        val bottom = height - 72 * density
+        fun y(v: Double) = top + (bottom - top) * ((TOP - v) / (TOP - BOTTOM)).coerceIn(0.0, 1.0).toFloat()
+        for (v in 0 downTo -50 step 10) {
+            canvas.drawLine(left, y(v.toDouble()), right, y(v.toDouble()), grid)
+            canvas.drawText(if (v < 0) "−${-v}" else "0", left / 2, y(v.toDouble()) + label.textSize / 3, label)
+        }
+        val f = frame
+        val part = (right - left) / 3
+        val wide = min(part * 0.6f, 90 * density)
+        fun column(i: Int, name: Int, value: Double?, color: Int, below: String) {
+            val x = left + part * (i + 0.5f)
+            canvas.drawRect(x - wide / 2, top, x + wide / 2, bottom, fill(R.color.xena_surface, 150))
+            if (value != null) canvas.drawRect(x - wide / 2, y(value), x + wide / 2, bottom, fill(color))
+            canvas.drawText(context.getString(name), x, bottom + 17 * density, label)
+            canvas.drawText(if (value == null) "–" else shown(value), x, bottom + 42 * density, number)
+            canvas.drawText(below, x, bottom + 60 * density, label)
+        }
+        fun loudest(v: Double?) = if (v == null) "" else context.getString(R.string.loudness_max, shown(v))
+        column(0, R.string.loudness_m, f?.momentary, R.color.xena_accent, loudest(f?.topMomentary))
+        column(1, R.string.loudness_s, f?.shortTerm, R.color.xena_accent_light, loudest(f?.topShortTerm))
+        val range = f?.range
+        column(2, R.string.info_lufs_i, f?.integrated, R.color.xena_violet, if (range == null) "" else context.getString(R.string.loudness_range, tenths(range)))
+        val at = y(Streaming.TARGET)
+        path.rewind() // a dashed line is drawn as a path
+        path.moveTo(left, at)
+        path.lineTo(right, at)
+        canvas.drawPath(path, target)
+        canvas.drawText("−14", right + 18 * density, at + label.textSize / 3, label)
+    }
+
+    /** Below the absolute gate of the standard there is nothing to measure. */
+    private fun shown(v: Double) = if (v < -70) "−∞" else tenths(v)
+
+    private companion object {
+        const val TOP = 0.0
+        const val BOTTOM = -50.0
+    }
+}
+
+/**
+ * Short-term loudness along a track, with its integrated loudness and the place of the highest true
+ * peak. A finger on it reads a moment, and lifting it calls [onPick] with that moment, from 0 (the
+ * beginning) to 1; a vertical movement is left to the popup, which scrolls.
+ */
+class LoudnessCurveView(context: Context, private val curve: Curve, private val integrated: Double?, private val durationUs: Long) : GraphView(context) {
+    var onPick: (Double) -> Unit = {}
+
+    /** The moment under the finger, with its loudness; null when the finger is lifted. */
+    var onRead: (Double?, Double) -> Unit = { _, _ -> }
+
+    private val edge = 26 * density
+    private val highest = curve.levels.max()
+    private val ceiling = (ceil(highest / 5) * 5 + if (highest % 5 == 0.0) 5 else 0).coerceAtLeast(-40.0)
+    private val outline = line(R.color.xena_accent_light, 1.3f)
+    private val cursor = line(R.color.xena_text, 1f)
+    private val dashed = line(R.color.xena_text, 1f).apply { pathEffect = DashPathEffect(floatArrayOf(4 * density, 4 * density), 0f) }
+    private var finger: Float? = null
+    private val slop = ViewConfiguration.get(context).scaledTouchSlop
+    private var downX = 0f
+
+    private fun y(v: Double, bottom: Float) = 4 * density + (bottom - 4 * density) * ((ceiling - v) / RANGE).coerceIn(0.0, 1.0).toFloat()
+
+    override fun onDraw(canvas: Canvas) {
+        val bottom = height - 16 * density
+        val right = width.toFloat()
+        label.textAlign = Paint.Align.LEFT
+        for (k in 0..3) {
+            val v = ceiling - 10 * k
+            canvas.drawLine(edge, y(v, bottom), right, y(v, bottom), grid)
+            if (k < 3) canvas.drawText(if (v < 0) "−${Math.round(-v)}" else "0", 0f, y(v, bottom) + label.textSize * 0.8f, label)
+        }
+        canvas.drawText(clock(0), edge, height - 3 * density, label)
+        label.textAlign = Paint.Align.RIGHT
+        canvas.drawText(clock(durationUs), right, height - 3 * density, label)
+        val n = curve.levels.size
+        path.rewind()
+        curve.levels.forEachIndexed { i, v ->
+            val x = edge + (right - edge) * (i + 0.5f) / n
+            if (i == 0) path.moveTo(edge, y(v, bottom))
+            path.lineTo(x, y(v, bottom))
+            if (i == n - 1) path.lineTo(right, y(v, bottom))
+        }
+        canvas.drawPath(path, outline)
+        path.lineTo(right, bottom)
+        path.lineTo(edge, bottom)
+        path.close()
+        canvas.drawPath(path, fill(R.color.xena_violet, 110))
+        if (integrated != null && integrated.isFinite()) {
+            path.rewind()
+            path.moveTo(edge, y(integrated, bottom))
+            path.lineTo(right, y(integrated, bottom))
+            canvas.drawPath(path, dashed)
+        }
+        val peak = edge + (right - edge) * curve.peakAt.toFloat()
+        canvas.drawRect(peak - density, 4 * density, peak + density, bottom, fill(R.color.xena_red))
+        finger?.let { canvas.drawLine(it, 0f, it, bottom, cursor) }
+    }
+
+    private fun part(x: Float) = ((x - edge) / (width - edge)).toDouble().coerceIn(0.0, 1.0)
+
+    @SuppressLint("ClickableViewAccessibility") // a moment of a graph has no equivalent as a click
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
+                if (event.actionMasked == MotionEvent.ACTION_DOWN) downX = event.x
+                if (abs(event.x - downX) > slop) parent.requestDisallowInterceptTouchEvent(true)
+                finger = event.x.coerceIn(edge, width.toFloat())
+                val p = part(event.x)
+                onRead(p, curve.levels[(p * curve.levels.size).toInt().coerceAtMost(curve.levels.size - 1)])
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                finger = null
+                onRead(null, 0.0)
+                if (event.actionMasked == MotionEvent.ACTION_UP) onPick(part(event.x))
+            }
+        }
+        invalidate()
+        return true
+    }
+
+    private companion object {
+        const val RANGE = 30.0
     }
 }

@@ -248,7 +248,7 @@
     <!-- Informazioni -->
     <string name="about">Informazioni</string>
     <string name="about_version">Versione %1$s</string>
-    <string name="about_text"><![CDATA[<p>Lettore musicale per un bucket S3, un server WebDAV e le cartelle del telefono, con la correzione delle cuffie di AutoEq.</p>
+    <string name="about_text"><![CDATA[<p>Lettore audio per chi fa musica: mix e master da un bucket S3, da un server WebDAV o dal telefono, con statistiche complete del loudness, analizzatore dal vivo e correzione delle cuffie di AutoEq.</p>
 <p><b>Crediti</b><br>
 Profili delle cuffie: <a href="https://github.com/jaakkopasanen/AutoEq">AutoEq</a> di Jaakko Pasanen (licenza MIT), con le misure delle fonti indicate accanto a ogni modello.<br>
 Decoder WavPack in Java di Peter McQuillan (licenza BSD).<br>
@@ -355,4 +355,16 @@ AndroidX Media3 (ExoPlayer), Core, Activity e RecyclerView; OkHttp; icone Materi
     <string name="peak_meter_top">True peak massimo: L %1$s · R %2$s dBTP</string>
     <string name="analyzer_l">L</string>
     <string name="analyzer_r">R</string>
+
+    <!-- Loudness: live (AnalyzerActivity) and along the track (InfoDialog) -->
+    <string name="peak_meter_held">Massimo degli ultimi 1,5 s</string>
+    <string name="loudness">Loudness</string>
+    <string name="loudness_m">LUFS-M</string>
+    <string name="loudness_s">LUFS-S</string>
+    <string name="loudness_max">max %1$s</string>
+    <string name="loudness_range">LRA %1$s</string>
+    <string name="loudness_reading">LUFS-I %1$s · misurati %2$s</string>
+    <string name="curve_title">Loudness lungo il brano</string>
+    <string name="curve_hint">LUFS-S. Tratteggio: LUFS-I. Rosso: il true peak più alto. Tocca il grafico per ascoltare da lì.</string>
+    <string name="curve_missing">Ricalcola per vederlo: i risultati salvati non lo comprendono.</string>
 </resources>

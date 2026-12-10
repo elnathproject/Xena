@@ -413,6 +413,18 @@ def statistics_picture(out):
     find(text="LUFS-I", timeout=240)
     print(f"statistics of 3:39 at 48 kHz: {time.time() - start:.1f} s", info_rows())
     shot(out, "6-statistics.png")
+    # 0.12.0: a tap in the middle of the loudness graph plays the track from there
+    root = dump()
+    box = next(n for n in root.iter("node") if n.get("content-desc") == "Loudness along the track").get("bounds")
+    x1, y1, x2, y2 = map(int, re.findall(r"\d+", box))
+    sh(f"input tap {(x1 + 26 * 420 / 160 + x2) / 2:.0f} {(y1 + y2) // 2}")
+    time.sleep(8)
+    sh("input keyevent KEYCODE_MEDIA_PAUSE")
+    time.sleep(2)
+    positions = [int(p) for p in re.findall(r"state=PlaybackState \{state=\w+(?:\(\d\))?, position=(\d+)", sh("dumpsys media_session"))]
+    print("played from the graph, ms:", positions)
+    if not any(109_000 <= p <= 125_000 for p in positions):
+        raise SystemExit("the graph does not play from the point touched")
     tap(text="Close", exact=True)
     folder_statistics(out, lib)
     tap(text="cloud.example.com", exact=True)
@@ -649,7 +661,13 @@ def analyzer(out):
     if reading != "Highest true peak: L −12.0 · R −18.1 dBTP":
         raise SystemExit("wrong peak meter")
     tap(text="Reset", exact=True)
-    for page in ("Stereo scope", "Goniometer", "Phase correlation", "Spectrum"):
+    swipe("LUFS-I")
+    reading = node_text("analyzer_reading")
+    print("analyzer:", reading)
+    # the powers of the two channels together, at 1 kHz: −14.1 LUFS
+    if not (reading or "").startswith("LUFS-I −14.1 · measured for 0:0"):
+        raise SystemExit("wrong loudness")
+    for page in ("Highest true peak", "Stereo scope", "Goniometer", "Phase correlation", "Spectrum"):
         swipe(page, back=True)
     choose("Raw", "1/6 octave")
     choose("0 dB/octave", "4.5 dB/octave")
@@ -657,7 +675,8 @@ def analyzer(out):
     # the images: each page after some seconds of music, then turned while paused
     sh("input keyevent KEYCODE_MEDIA_NEXT")
     pages = (("Spectrum", "8-spectrum.png"), ("Phase correlation", "9-correlation.png"), ("Goniometer", "10-goniometer.png"),
-             ("Stereo scope", "11-stereo-scope.png"), ("Highest true peak", "12-peak-meter.png"))
+             ("Stereo scope", "11-stereo-scope.png"), ("Highest true peak", "12-peak-meter.png"),
+             ("LUFS-I", "13-loudness.png"))
     for k, (page, name) in enumerate(pages):
         if k:
             swipe(page)
@@ -670,10 +689,10 @@ def analyzer(out):
         time.sleep(1)
     tap(rid="analyzer_rotate")
     time.sleep(3)
-    shot(out, "17-analyzer-wide-5.png")
-    if not (node_text("analyzer_reading") or "").startswith("Highest true peak"):
+    shot(out, "17-analyzer-wide-6.png")
+    if not (node_text("analyzer_reading") or "").startswith("LUFS-I"):
         raise SystemExit("another page after turning the phone")
-    for k in (3, 2, 1, 0):
+    for k in (4, 3, 2, 1, 0):
         swipe(pages[k][0], back=True, wide=True)
         shot(out, f"17-analyzer-wide-{k + 1}.png")
     tap(rid="analyzer_rotate")

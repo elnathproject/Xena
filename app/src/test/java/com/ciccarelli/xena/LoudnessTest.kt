@@ -121,4 +121,47 @@ class LoudnessTest {
         assertEquals(Double.NEGATIVE_INFINITY, silence.integrated!!, 0.0)
         assertEquals(0.0, silence.range!!, 0.0)
     }
+
+    @Test
+    fun curveFollowsTheTrack() {
+        // the loudest part from 60 to 80 s of 100
+        val c = tone(-30.0 to 60.0, -10.0 to 20.0, -30.0 to 20.0).curve!!
+        assertEquals(240, c.levels.size)
+        fun at(seconds: Double) = c.levels[(seconds / 100 * 240).toInt()]
+        assertEquals(-30.0, at(0.0), 0.1)
+        assertEquals(-30.0, at(55.0), 0.1)
+        assertEquals(-10.0, at(70.0), 0.1)
+        assertEquals(-30.0, at(85.0), 0.1)
+        assertEquals(-30.0, c.levels.last(), 0.1)
+        assertTrue("peak at ${c.peakAt}", c.peakAt in 0.599..0.801)
+        // short ones: no more points than steps, and none below 3 s
+        assertEquals(50, tone(-20.0 to 5.0).curve!!.levels.size)
+        assertNull(tone(-20.0 to 2.0).curve)
+    }
+
+    @Test
+    fun liveValues() {
+        val meter = Loudness(48000, 2, truePeak = false)
+        assertNull(meter.momentary)
+        fun play(level: Double, seconds: Double) {
+            val a = 10.0.pow(level / 20)
+            repeat((seconds * 100).toInt()) { k ->
+                val b = FloatArray(960) { (a * sin(2 * PI * 1000 * (k * 480 + it / 2) / 48000)).toFloat() }
+                meter.add(b, 480)
+            }
+        }
+        play(-20.0, 1.0)
+        assertEquals(-20.0, meter.momentary!!, 0.1)
+        assertNull(meter.shortTerm)
+        play(-20.0, 4.0)
+        play(-35.0, 4.0)
+        assertEquals(-35.0, meter.momentary!!, 0.1)
+        assertEquals(-35.0, meter.shortTerm!!, 0.1)
+        assertEquals(-20.0, meter.topMomentary!!, 0.1)
+        assertEquals(-20.0, meter.topShortTerm!!, 0.1)
+        val (integrated, range) = meter.soFar()
+        val whole = meter.result()
+        assertEquals(whole.integrated!!, integrated!!, 1e-9)
+        assertEquals(whole.range!!, range!!, 1e-9)
+    }
 }

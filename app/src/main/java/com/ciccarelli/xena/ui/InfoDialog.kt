@@ -47,6 +47,7 @@ class InfoDialog(
     id: String,
     private val store: StatsStore,
     private val onMeasured: () -> Unit = {},
+    private val playAt: (ms: Long) -> Unit = {},
 ) {
     private val reader = TrackReader(activity.applicationContext, TrackSource.uriFor(id))
     private val main = Handler(Looper.getMainLooper())
@@ -184,8 +185,8 @@ class InfoDialog(
         row(stats, getString(R.string.info_lufs_s), level(s.shortTerm, "LUFS"))
         row(stats, getString(R.string.info_lufs_i), level(s.integrated, "LUFS"))
         row(stats, getString(R.string.info_lra), level(s.range, "LU"))
-        val offset = Streaming.offset(s) ?: return
-        row(
+        val offset = Streaming.offset(s)
+        if (offset != null) row(
             stats, getString(R.string.info_streaming),
             when {
                 offset < 0 -> getString(R.string.info_streaming_down, tenths(-offset))
@@ -193,6 +194,40 @@ class InfoDialog(
                 else -> getString(R.string.info_streaming_same)
             },
         )
+        showCurve(m)
+    }
+
+    /** The loudness along the track; a tap plays from there. */
+    private fun showCurve(m: Measured) {
+        val curve = m.stats.curve
+        // a track shorter than 3 s has no curve; the results saved by the old versions do not have it yet
+        if (curve == null && m.stats.shortTerm == null) return
+        header(stats, R.string.curve_title)
+        val note = TextView(activity).apply {
+            setTextColor(activity.getColor(R.color.xena_muted))
+            textSize = 12f
+            id = R.id.curve_note
+        }
+        if (curve == null) {
+            note.setText(R.string.curve_missing)
+        } else {
+            note.setText(R.string.curve_hint)
+            val view = LoudnessCurveView(activity, curve, m.stats.integrated, m.durationUs)
+            view.id = R.id.curve
+            view.contentDescription = getString(R.string.curve_title)
+            view.onRead = { part, level ->
+                note.text = if (part == null) {
+                    getString(R.string.curve_hint)
+                } else {
+                    clock((part * m.durationUs).toLong()) + " · " + (if (level <= -70) "−∞" else tenths(level)) + " LUFS"
+                }
+            }
+            view.onPick = { part -> playAt((part * m.durationUs / 1000).toLong()) }
+            stats.addView(view, ViewGroup.LayoutParams.MATCH_PARENT, (130 * activity.resources.displayMetrics.density).toInt())
+        }
+        // two lines kept free: the text under the finger is shorter than the hint
+        note.setLines(if (curve == null) 2 else 3)
+        stats.addView(note, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
     }
 
     private fun level(v: Double?, unit: String) = if (v == null) getString(R.string.info_too_short) else "${tenths(v)} $unit"

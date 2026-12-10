@@ -30,6 +30,16 @@ data class Stats(
     val integrated: Double?,
     /** Loudness range, LU. */
     val range: Double?,
+    /** How the loudness changes along the track; null if it is shorter than 3 s, or was not kept. */
+    val curve: Curve? = null,
+)
+
+/** The loudness along a track. */
+data class Curve(
+    /** Short-term loudness (3 s) in LUFS, at moments evenly spaced from the beginning to the end; never below −70. */
+    val levels: List<Double>,
+    /** Where the highest true peak is: 0 the beginning, 1 the end. */
+    val peakAt: Double,
 )
 
 /**
@@ -39,8 +49,10 @@ data class Stats(
  *
  * The track is cut into steps of 100 ms: for each one only the weighted power is kept, and every
  * window (400 ms, 3 s) is the mean of its steps. An hour of music is 36,000 numbers.
+ *
+ * [truePeak]: false where the true peak is measured elsewhere; then it is not in the results.
  */
-class Loudness(private val sampleRate: Int, private val channels: Int) {
+class Loudness(private val sampleRate: Int, private val channels: Int, truePeak: Boolean = true) {
     private val shelf = shelfFor(sampleRate)
     private val highPass = highPassFor(sampleRate)
     private val weights = weightsFor(channels)
@@ -56,8 +68,19 @@ class Loudness(private val sampleRate: Int, private val channels: Int) {
     private var squares = 0.0
     private var frames = 0L
 
-    private val truePeaks = Array(channels) { TruePeak(sampleRate) }
+    private val truePeaks = Array(if (truePeak) channels else 0) { TruePeak(sampleRate) }
     private var peak = 0f
+    private var peakFrame = 0L
+
+    /** The last window of 400 ms and of 3 s, and the loudest ones so far, LUFS; null until there is a whole one. */
+    var momentary: Double? = null
+        private set
+    var shortTerm: Double? = null
+        private set
+    var topMomentary: Double? = null
+        private set
+    var topShortTerm: Double? = null
+        private set
 
     /** Frames measured so far. */
     val measuredFrames: Long get() = frames
@@ -79,7 +102,13 @@ class Loudness(private val sampleRate: Int, private val channels: Int) {
                 z[k + 2] = highPass.b1 * a - highPass.a1 * b + z[k + 3]
                 z[k + 3] = highPass.b2 * a - highPass.a2 * b
                 weighted += weights[c] * b * b
-                peak = max(peak, truePeaks[c].push(s))
+                if (truePeaks.isNotEmpty()) {
+                    val v = truePeaks[c].push(s)
+                    if (v > peak) {
+                        peak = v
+                        peakFrame = frames + f
+                    }
+                }
             }
             stepSum += weighted
             if (++stepFill == stepFrames) endStep()
@@ -94,14 +123,31 @@ class Loudness(private val sampleRate: Int, private val channels: Int) {
         steps[stepCount++] = stepSum / stepFrames
         stepSum = 0.0
         stepFill = 0
+        momentary = last(MOMENTARY)?.also { topMomentary = max(it, topMomentary ?: it) }
+        shortTerm = last(SHORT_TERM)?.also { topShortTerm = max(it, topShortTerm ?: it) }
+    }
+
+    /** Loudness of the last [size] steps. */
+    private fun last(size: Int): Double? {
+        if (stepCount < size) return null
+        var sum = 0.0
+        for (i in stepCount - size until stepCount) sum += steps[i]
+        return lufs(sum / size)
+    }
+
+    /** Integrated loudness and loudness range so far. */
+    fun soFar(): Pair<Double?, Double?> {
+        val momentary = windows(MOMENTARY)
+        val shortTerm = windows(SHORT_TERM)
+        return (if (momentary.isEmpty()) null else integrated(momentary)) to (if (shortTerm.isEmpty()) null else range(shortTerm))
     }
 
     /** To be called once, after the last samples. */
     fun result(): Stats {
         // the last samples are still in the interpolator
         for (t in truePeaks) repeat(TruePeak.TAPS) { peak = max(peak, t.push(0f)) }
-        val momentary = windows(4)
-        val shortTerm = windows(30)
+        val momentary = windows(MOMENTARY)
+        val shortTerm = windows(SHORT_TERM)
         val total = frames * channels
         return Stats(
             truePeak = 20 * log10(peak.toDouble()),
@@ -110,7 +156,25 @@ class Loudness(private val sampleRate: Int, private val channels: Int) {
             shortTerm = shortTerm.maxOrNull()?.let { lufs(it) },
             integrated = if (momentary.isEmpty()) null else integrated(momentary),
             range = if (shortTerm.isEmpty()) null else range(shortTerm),
+            curve = if (shortTerm.isEmpty()) null else curve(shortTerm),
         )
+    }
+
+    /**
+     * Every point is the loudest of the windows whose middle falls in its part of the track, so a
+     * short climax is not lost in a long one. The two ends take the first and the last window.
+     */
+    private fun curve(windows: DoubleArray): Curve {
+        val count = minOf(CURVE_POINTS, stepCount)
+        val levels = List(count) { p ->
+            fun window(point: Int) = point * stepCount / count - SHORT_TERM / 2
+            val from = window(p).coerceIn(0, windows.size - 1)
+            val to = (window(p + 1) - 1).coerceIn(from, windows.size - 1)
+            var top = 0.0
+            for (i in from..to) top = max(top, windows[i])
+            max(lufs(top), ABSOLUTE_GATE)
+        }
+        return Curve(levels, (peakFrame.toDouble() / frames).coerceIn(0.0, 1.0))
     }
 
     /** Mean power of every window of [size] steps, one every 100 ms. */
@@ -125,6 +189,12 @@ class Loudness(private val sampleRate: Int, private val channels: Int) {
 
     companion object {
         private const val ABSOLUTE_GATE = -70.0
+
+        // steps of 100 ms
+        private const val MOMENTARY = 4
+        private const val SHORT_TERM = 30
+
+        private const val CURVE_POINTS = 240
 
         private class Biquad(val b0: Double, val b1: Double, val b2: Double, val a1: Double, val a2: Double)
 

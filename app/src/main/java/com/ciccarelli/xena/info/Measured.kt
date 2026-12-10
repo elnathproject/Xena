@@ -13,22 +13,35 @@ data class Measured(val stats: Stats, val durationUs: Long) {
     /** One line of text; [decode] reads it back. */
     fun encode(): String = with(stats) {
         (listOf(truePeak, rms, momentary, shortTerm, integrated, range).map { it?.toString().orEmpty() } + durationUs.toString())
-            .joinToString(" ", prefix = "$VERSION ")
+            .joinToString(" ", prefix = "$VERSION ") + curve?.let { " " + encode(it) }.orEmpty()
     }
+
+    /** The levels in tenths above −70 LUFS, two digits in base 36 each, then the place of the peak. */
+    private fun encode(c: Curve) = c.levels.joinToString("") {
+        Math.round((it - CURVE_ZERO) * 10).coerceIn(0, 1295).toString(36).padStart(2, '0')
+    } + " " + c.peakAt
 
     companion object {
         /** To be raised when the measurements change: the values saved before are no longer used. */
         private const val VERSION = 1
 
+        private const val CURVE_ZERO = -70.0
+
+        /** The results saved before 0.12.0 have no curve: they are still good, without it. */
         fun decode(text: String): Measured? {
             val p = text.split(' ')
-            if (p.size != 8 || p[0] != VERSION.toString()) return null
+            if ((p.size != 8 && p.size != 10) || p[0] != VERSION.toString()) return null
             fun number(i: Int): Double? = p[i].toDoubleOrNull()
             return Measured(
-                Stats(number(1) ?: return null, number(2) ?: return null, number(3), number(4), number(5), number(6)),
+                Stats(number(1) ?: return null, number(2) ?: return null, number(3), number(4), number(5), number(6), if (p.size == 10) curve(p[8], p[9]) ?: return null else null),
                 p[7].toLongOrNull() ?: return null,
             )
         }
+
+        private fun curve(levels: String, peakAt: String): Curve? = Curve(
+            levels.chunked(2).map { (it.toIntOrNull(36) ?: return null) / 10.0 + CURVE_ZERO },
+            peakAt.toDoubleOrNull() ?: return null,
+        )
     }
 }
 

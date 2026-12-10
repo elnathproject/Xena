@@ -252,7 +252,7 @@
     <!-- About -->
     <string name="about">About</string>
     <string name="about_version">Version %1$s</string>
-    <string name="about_text"><![CDATA[<p>Music player for an S3 bucket, a WebDAV server and the folders of the phone, with headphone correction from AutoEq.</p>
+    <string name="about_text"><![CDATA[<p>Audio player for people who make music: your mixes and masters from an S3 bucket, a WebDAV server or the phone, with full loudness statistics, live analyzer and headphone correction from AutoEq.</p>
 <p><b>Credits</b><br>
 Headphone profiles: <a href="https://github.com/jaakkopasanen/AutoEq">AutoEq</a> by Jaakko Pasanen (MIT license), with the measurements of the sources named next to each model.<br>
 WavPack decoder in Java by Peter McQuillan (BSD license).<br>
@@ -359,4 +359,16 @@ AndroidX Media3 (ExoPlayer), Core, Activity and RecyclerView; OkHttp; Material D
     <string name="peak_meter_top">Highest true peak: L %1$s · R %2$s dBTP</string>
     <string name="analyzer_l">L</string>
     <string name="analyzer_r">R</string>
+
+    <!-- Loudness: live (AnalyzerActivity) and along the track (InfoDialog) -->
+    <string name="peak_meter_held">Highest of the last 1.5 s</string>
+    <string name="loudness">Loudness</string>
+    <string name="loudness_m">LUFS-M</string>
+    <string name="loudness_s">LUFS-S</string>
+    <string name="loudness_max">max %1$s</string>
+    <string name="loudness_range">LRA %1$s</string>
+    <string name="loudness_reading">LUFS-I %1$s · measured for %2$s</string>
+    <string name="curve_title">Loudness along the track</string>
+    <string name="curve_hint">LUFS-S. Dashed: LUFS-I. Red: the highest true peak. Tap the graph to play from there.</string>
+    <string name="curve_missing">Calculate again to see it: the saved results do not include it.</string>
 </resources>
