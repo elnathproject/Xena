@@ -7,7 +7,12 @@ package com.ciccarelli.xena.ui
 import android.content.ComponentName
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
+import android.graphics.Typeface
 import android.os.Bundle
+import android.text.SpannableString
+import android.text.style.ForegroundColorSpan
+import android.text.style.StyleSpan
+import android.view.Menu
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -227,7 +232,7 @@ class AnalyzerActivity : ComponentActivity() {
     private inline fun <reified T : Enum<T>> saved(key: String, default: T): T =
         enumValues<T>().firstOrNull { it.name == prefs.getString(key, null) } ?: default
 
-    /** A chip with the choice in use; a tap lists the others. */
+    /** A chip with the choice in use; a tap lists the others, under the name of what they change. */
     private inline fun <reified T : Enum<T>> chip(
         pages: Set<Page>,
         key: String,
@@ -242,7 +247,13 @@ class AnalyzerActivity : ComponentActivity() {
         chip.contentDescription = getString(what) + ": " + name(current())
         chip.setOnClickListener {
             val menu = PopupMenu(this, chip)
-            for (v in enumValues<T>()) menu.menu.add(1, v.ordinal, v.ordinal, name(v)).isChecked = v == current()
+            // the first line says what is being chosen, and cannot be tapped
+            val heading = SpannableString(getString(what)).apply {
+                setSpan(ForegroundColorSpan(getColor(R.color.xena_accent)), 0, length, 0)
+                setSpan(StyleSpan(Typeface.BOLD), 0, length, 0)
+            }
+            menu.menu.add(0, Menu.NONE, 0, heading).isEnabled = false
+            for (v in enumValues<T>()) menu.menu.add(1, v.ordinal, v.ordinal + 1, name(v)).isChecked = v == current()
             menu.menu.setGroupCheckable(1, true, true)
             menu.setOnMenuItemClickListener { item ->
                 val v = enumValues<T>()[item.itemId]

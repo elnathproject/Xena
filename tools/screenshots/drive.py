@@ -632,7 +632,10 @@ def analyzer(out):
 
     # a finger held at 1 kHz: frequency, note, levels
     choose("1/6 octave", "Raw")
-    choose("4.5 dB/octave", "0 dB/octave")
+    tap(text="4.5 dB/octave", exact=True)
+    find(text="Slope", exact=True)  # the first line of the menu
+    shot(out, "17-analyzer-menu.png")
+    tap(text="0 dB/octave", exact=True)
     root = dump()
     box = next(n for n in root.iter("node") if n.get("content-desc") == "Spectrum").get("bounds")
     x1, y1, x2, y2 = map(int, re.findall(r"\d+", box))
