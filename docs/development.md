@@ -54,4 +54,4 @@ The interface is in English (`app/src/main/res/values/`), with an Italian transl
 
 ## Dependencies
 
-AndroidX Media3 (ExoPlayer, MediaSession, OkHttp data source), AndroidX Core, Activity and RecyclerView, OkHttp, all Apache-2.0. The Java WavPack decoder by Peter McQuillan (BSD license), included in the source. Shuffle, repeat, queue, search, headphone, equalizer and rotation icons from Material Design icons (Apache-2.0). Headphone profiles from AutoEq by Jaakko Pasanen (MIT), downloaded at run time and not included in the app; the measurements come from the sources named next to each model.
+AndroidX Media3 (ExoPlayer, MediaSession, OkHttp data source), AndroidX Core, Activity and RecyclerView, OkHttp, all Apache-2.0. The Java WavPack decoder by Peter McQuillan (BSD license), included in the source. Playback, shuffle, repeat, queue, search, headphone, equalizer and rotation icons from Material Design icons (Apache-2.0). Headphone profiles from AutoEq by Jaakko Pasanen (MIT), downloaded at run time and not included in the app; the measurements come from the sources named next to each model.

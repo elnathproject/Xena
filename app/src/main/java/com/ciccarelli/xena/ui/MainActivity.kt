@@ -24,7 +24,6 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.view.ViewGroup
 import android.widget.BaseAdapter
-import android.widget.Button
 import android.widget.EditText
 import android.widget.HorizontalScrollView
 import android.widget.ImageButton
@@ -82,12 +81,12 @@ class MainActivity : ComponentActivity() {
     private lateinit var subtitleView: TextView
     private lateinit var statusView: TextView
     private lateinit var listView: ListView
-    private lateinit var playFolder: Button
+    private lateinit var playFolder: ImageButton
     private lateinit var playerBar: View
     private lateinit var nowPlaying: TextView
     private lateinit var cover: ImageView
     private var coverHash: Int? = null // artwork currently shown, to decode it only when it changes
-    private lateinit var playPause: Button
+    private lateinit var playPause: ImageButton
     private lateinit var progress: SeekBar
     private lateinit var playerMore: View
     private lateinit var timePosition: TextView
@@ -279,8 +278,8 @@ class MainActivity : ComponentActivity() {
             }
         })
         playFolder.setOnClickListener { playFrom(0) }
-        findViewById<Button>(R.id.previous).setOnClickListener { controller?.seekToPreviousMediaItem() }
-        findViewById<Button>(R.id.next).setOnClickListener { controller?.seekToNextMediaItem() }
+        findViewById<ImageButton>(R.id.previous).setOnClickListener { controller?.seekToPreviousMediaItem() }
+        findViewById<ImageButton>(R.id.next).setOnClickListener { controller?.seekToNextMediaItem() }
         playPause.setOnClickListener {
             controller?.let { c ->
                 if (c.isPlaying) {
@@ -955,7 +954,7 @@ class MainActivity : ComponentActivity() {
         if (nowPlaying.text.toString() != title) nowPlaying.text = title // a new text restarts the scrolling
         nowPlaying.isSelected = c.isPlaying // a long title scrolls while the track plays
         showCover(c.mediaMetadata.artworkData)
-        playPause.text = if (c.isPlaying) "⏸" else "▶"
+        playPause.setImageResource(if (c.isPlaying) R.drawable.ic_pause else R.drawable.ic_play)
         playerMore.visibility = if (expanded) View.VISIBLE else View.GONE
         val accent = getColor(R.color.xena_accent)
         val muted = getColor(R.color.xena_muted)

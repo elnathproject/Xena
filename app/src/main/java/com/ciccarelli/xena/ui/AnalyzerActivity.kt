@@ -16,7 +16,7 @@ import android.view.Menu
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
-import android.widget.Button
+import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.PopupMenu
 import android.widget.TextView
@@ -89,7 +89,7 @@ class AnalyzerActivity : ComponentActivity() {
     private var values: Values? = null
     private lateinit var titleView: TextView
     private lateinit var reading: TextView
-    private lateinit var playPause: Button
+    private lateinit var playPause: ImageButton
     private lateinit var reset: TextView
 
     @Volatile private var settings = Settings()
@@ -394,7 +394,7 @@ class AnalyzerActivity : ComponentActivity() {
     private fun update() {
         val c = controller ?: return
         titleView.text = c.mediaMetadata.title ?: ""
-        playPause.text = if (c.isPlaying) "⏸" else "▶"
+        playPause.setImageResource(if (c.isPlaying) R.drawable.ic_pause else R.drawable.ic_play)
         // the screen stays on while there is something to watch
         if (c.isPlaying) {
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)

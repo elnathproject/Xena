@@ -103,7 +103,7 @@
             android:textColor="@color/xena_muted"
             android:textSize="13sp" />
 
-        <Button
+        <ImageButton
             android:id="@+id/play_folder"
             android:layout_width="58dp"
             android:layout_height="58dp"
@@ -114,10 +114,10 @@
             android:contentDescription="@string/play_folder"
             android:elevation="6dp"
             android:enabled="false"
-            android:padding="0dp"
-            android:text="▶"
-            android:textColor="@color/xena_bg"
-            android:textSize="22sp" />
+            android:padding="14dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_play"
+            android:tint="@color/xena_bg" />
     </RelativeLayout>
 
     <!-- Search in the folder: shown by the magnifier, filters the list while typing -->
@@ -254,38 +254,32 @@
                         android:textColor="@color/xena_text"
                         android:textSize="14sp" />
 
-                    <Button
+                    <ImageButton
                         android:id="@+id/previous"
-                        style="?android:attr/borderlessButtonStyle"
                         android:layout_width="48dp"
                         android:layout_height="48dp"
+                        android:background="?android:attr/selectableItemBackgroundBorderless"
                         android:contentDescription="@string/previous"
-                        android:padding="0dp"
-                        android:text="⏮"
-                        android:textColor="@color/xena_text"
-                        android:textSize="18sp" />
+                        android:src="@drawable/ic_previous"
+                        android:tint="@color/xena_text" />
 
-                    <Button
+                    <ImageButton
                         android:id="@+id/play_pause"
-                        style="?android:attr/borderlessButtonStyle"
                         android:layout_width="48dp"
                         android:layout_height="48dp"
+                        android:background="?android:attr/selectableItemBackgroundBorderless"
                         android:contentDescription="@string/play_pause"
-                        android:padding="0dp"
-                        android:text="▶"
-                        android:textColor="@color/xena_accent"
-                        android:textSize="20sp" />
+                        android:src="@drawable/ic_play"
+                        android:tint="@color/xena_accent" />
 
-                    <Button
+                    <ImageButton
                         android:id="@+id/next"
-                        style="?android:attr/borderlessButtonStyle"
                         android:layout_width="48dp"
                         android:layout_height="48dp"
+                        android:background="?android:attr/selectableItemBackgroundBorderless"
                         android:contentDescription="@string/next"
-                        android:padding="0dp"
-                        android:text="⏭"
-                        android:textColor="@color/xena_text"
-                        android:textSize="18sp" />
+                        android:src="@drawable/ic_next"
+                        android:tint="@color/xena_text" />
                 </LinearLayout>
 
                 <!-- Draggable bar: 28 dp high for touch, 3 dp line drawn in the middle. -->

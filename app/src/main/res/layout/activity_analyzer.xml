@@ -26,17 +26,14 @@
             android:textColor="@color/xena_text"
             android:textSize="15sp" />
 
-        <Button
+        <ImageButton
             android:id="@+id/analyzer_play"
-            style="?android:attr/borderlessButtonStyle"
             android:layout_width="48dp"
             android:layout_height="44dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/play_pause"
-            android:minWidth="0dp"
-            android:padding="0dp"
-            android:text="▶"
-            android:textColor="@color/xena_accent"
-            android:textSize="18sp" />
+            android:src="@drawable/ic_play"
+            android:tint="@color/xena_accent" />
 
         <ImageButton
             android:id="@+id/analyzer_rotate"
