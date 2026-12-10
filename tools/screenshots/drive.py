@@ -519,7 +519,14 @@ def queue(out):
     rows = nodes("queue_name")
     print("queue:", [t for t, _ in rows])
     (x, y) = next(c for t, c in rows if "Slow Tide" in t)
-    sh(f"input swipe 250 {y} 1000 {y} 250")  # sideways: out of the queue
+    # sideways: out of the queue; every step is sent, as «input swipe» on a slow emulator may send only the two ends
+    steps = [f"input motionevent MOVE {250 + 750 * k // 8} {y}" for k in range(1, 9)]
+    for attempt in range(1, 4):
+        sh("; ".join([f"input motionevent DOWN 250 {y}", *steps, f"input motionevent UP 1000 {y}"]))
+        time.sleep(1.5)
+        if len(nodes("queue_name")) == 5:
+            break
+    print("track swiped out of the queue, tries:", attempt)
     find(text="Queue · 5 tracks")
     rows = nodes("queue_name")
     if any("Slow Tide" in t for t, _ in rows):

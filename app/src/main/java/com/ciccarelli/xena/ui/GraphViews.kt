@@ -409,7 +409,10 @@ class LoudnessCurveView(context: Context, private val curve: Curve, private val 
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
     private var downX = 0f
 
-    private fun y(v: Double, bottom: Float) = 4 * density + (bottom - 4 * density) * ((ceiling - v) / RANGE).coerceIn(0.0, 1.0).toFloat()
+    /** The top of the graph: half a line of text above it, for the first label to stay centred on its level. */
+    private val top = label.textSize * 0.6f
+
+    private fun y(v: Double, bottom: Float) = top + (bottom - top) * ((ceiling - v) / RANGE).coerceIn(0.0, 1.0).toFloat()
 
     override fun onDraw(canvas: Canvas) {
         val bottom = height - 16 * density
@@ -418,7 +421,7 @@ class LoudnessCurveView(context: Context, private val curve: Curve, private val 
         for (k in 0..3) {
             val v = ceiling - 10 * k
             canvas.drawLine(edge, y(v, bottom), right, y(v, bottom), grid)
-            if (k < 3) canvas.drawText(if (v < 0) "−${Math.round(-v)}" else "0", 0f, y(v, bottom) + label.textSize * 0.8f, label)
+            if (k < 3) canvas.drawText(if (v < 0) "−${Math.round(-v)}" else "0", 0f, y(v, bottom) + label.textSize * 0.35f, label)
         }
         canvas.drawText(clock(0), edge, height - 3 * density, label)
         label.textAlign = Paint.Align.RIGHT
@@ -443,7 +446,7 @@ class LoudnessCurveView(context: Context, private val curve: Curve, private val 
             canvas.drawPath(path, dashed)
         }
         val peak = edge + (right - edge) * curve.peakAt.toFloat()
-        canvas.drawRect(peak - density, 4 * density, peak + density, bottom, fill(R.color.xena_red))
+        canvas.drawRect(peak - density, top, peak + density, bottom, fill(R.color.xena_red))
         finger?.let { canvas.drawLine(it, 0f, it, bottom, cursor) }
     }
 
