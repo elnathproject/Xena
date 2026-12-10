@@ -2,7 +2,7 @@
 
 **The Android audio player for people who make music.**
 
-Your mixes, masters and references are already in a folder somewhere: a bucket, a NAS, a Nextcloud. Xena opens that folder from your phone, plays what is in it, measures it and shows it to you while it plays. No DAW, no computer, no copies to send around.
+Your mixes, masters and references are already in a folder somewhere: a bucket, a NAS, a Nextcloud. Xena plays that folder on your phone, gives you the full loudness statistics of every track, and lets you monitor the sound as you listen, with a live spectrum, stereo and peak meters and the correction of your headphones. No DAW, no computer, no copies to send around.
 
 - **[Your folder, from anywhere](#your-folder-from-anywhere).** Straight from S3 or WebDAV, or from the phone.
 - **[Full statistics](#full-statistics).** LUFS, true peak, RMS and loudness range of a track or of a whole album.
