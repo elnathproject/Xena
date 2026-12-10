@@ -318,9 +318,9 @@ AndroidX Media3 (ExoPlayer), Core, Activity e RecyclerView; OkHttp; icone Materi
     <string name="stats_saved">Salvato.</string>
     <string name="stats_not_saved">Non è stato possibile salvare il file.</string>
 
-    <!-- Le scelte dello spettro restano in inglese, come negli analizzatori usati in studio. -->
+    <!-- Le voci dei meter restano in inglese, come negli strumenti usati in studio; in italiano solo le istruzioni. -->
     <!-- Misure di quello che suona (AnalyzerActivity) -->
-    <string name="spectrum">Spettro</string>
+    <string name="spectrum">Spectrum</string>
     <string name="analyzer_rotate">Ruota lo schermo</string>
     <string name="spectrum_hint">Tieni un dito sul grafico per leggerlo</string>
     <string name="spectrum_curves">Curves</string>
@@ -347,24 +347,24 @@ AndroidX Media3 (ExoPlayer), Core, Activity e RecyclerView; OkHttp; icone Materi
     <string name="spectrum_right">Right</string>
     <string name="spectrum_mid">Mid</string>
     <string name="spectrum_side">Side</string>
-    <string name="spectrum_note">%1$s %2$s cent</string>
-    <string name="analyzer">Analizzatore</string>
-    <string name="correlation">Correlazione di fase</string>
-    <string name="goniometer">Goniometro</string>
+    <string name="spectrum_note">%1$s %2$s cents</string>
+    <string name="analyzer">Analyzer</string>
+    <string name="correlation">Phase correlation</string>
+    <string name="goniometer">Goniometer</string>
     <string name="stereo_scope">Stereo scope</string>
     <string name="peak_meter">Peak meter</string>
-    <string name="peak_meter_top">True peak massimo: L %1$s · R %2$s dBTP</string>
+    <string name="peak_meter_top">Highest true peak: L %1$s · R %2$s dBTP</string>
     <string name="analyzer_l">L</string>
     <string name="analyzer_r">R</string>
 
     <!-- Loudness: live (AnalyzerActivity) and along the track (InfoDialog) -->
-    <string name="peak_meter_held">Massimo degli ultimi 1,5 s</string>
+    <string name="peak_meter_held">Highest of the last 1.5 s</string>
     <string name="loudness">Loudness</string>
     <string name="loudness_m">LUFS-M</string>
     <string name="loudness_s">LUFS-S</string>
     <string name="loudness_max">max %1$s</string>
     <string name="loudness_range">LRA %1$s</string>
-    <string name="loudness_reading">LUFS-I %1$s · misurati %2$s</string>
+    <string name="loudness_reading">LUFS-I %1$s · measured for %2$s</string>
     <string name="curve_title">Loudness lungo il brano</string>
     <string name="curve_hint">LUFS-S. Tratteggio: LUFS-I. Rosso: il true peak più alto. Tocca il grafico per ascoltare da lì.</string>
     <string name="curve_missing">Ricalcola per vederlo: i risultati salvati non lo comprendono.</string>
