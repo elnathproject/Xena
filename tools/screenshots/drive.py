@@ -14,6 +14,7 @@ import re
 import subprocess
 import sys
 import time
+import urllib.request
 import xml.etree.ElementTree as ET
 
 PKG = "com.ciccarelli.xena"
@@ -606,6 +607,62 @@ def headphones(out):
     print("headphones:", desc())
 
 
+def levels():
+    """Median level of each channel after the headphone correction, from the debug log (GapProbe)."""
+    log = adb("logcat", "-d", "-s", "XenaLevel:*", check=False)
+    rows = [[float(v) for v in m.split()] for m in re.findall(r"level ((?:-?[\d.]+ ?)+)", log)]
+    rows = [r for r in rows if len(r) == 2 and r[0] > -60][1:]  # the first may hold the start
+    if len(rows) < 3:
+        raise SystemExit(f"no level in the log: {log[-500:]}")
+    return [sorted(r[c] for r in rows)[len(rows) // 2] for c in (0, 1)]
+
+
+def eq_level(left_on, right_on):
+    """
+    The correction really changes the sound: the 1 kHz tone, measured after it, must change by the
+    preamp plus the gain of the HD 600 curve at 1 kHz, computed here from the profile as AutoEq does.
+    """
+    tap(rid="eq_toggle")  # off
+    adb("logcat", "-c", check=False)
+    sh("input keyevent KEYCODE_MEDIA_PLAY")
+    time.sleep(4)
+    sh("input keyevent KEYCODE_MEDIA_PAUSE")
+    time.sleep(1)
+    left_off, right_off = levels()
+    tap(rid="eq_toggle")  # on again, for the analyzer
+    url = ("https://raw.githubusercontent.com/jaakkopasanen/AutoEq/master/results/oratory1990/over-ear/"
+           "Sennheiser%20HD%20600/Sennheiser%20HD%20600%20ParametricEQ.txt")
+    text = urllib.request.urlopen(url, timeout=30).read().decode()
+    expected = float(re.search(r"Preamp: (-?[\d.]+) dB", text)[1])
+    for kind, fc, gain, q in re.findall(r"ON (PK|LSC|HSC) Fc ([\d.]+) Hz Gain (-?[\d.]+) dB Q ([\d.]+)", text):
+        expected += rbj_gain(kind, float(fc), float(gain), float(q), 1000.0, 48000.0)
+    print(f"correction at 1 kHz: left {left_on - left_off:+.2f} dB, right {right_on - right_off:+.2f} dB, "
+          f"expected {expected:+.2f} dB (off: {left_off:.2f} {right_off:.2f} dBFS)")
+    # without correction the levels are those of the file: −12 and −18 dBFS peak, 3 dB less as RMS
+    if abs(left_off + 15.05) > 0.3 or abs(right_off + 21.07) > 0.3:
+        raise SystemExit("wrong level without correction")
+    if abs(left_on - left_off - expected) > 0.3 or abs(right_on - right_off - expected) > 0.3:
+        raise SystemExit("the correction is not applied as AutoEq says")
+
+
+def rbj_gain(kind, fc, gain, q, f, fs):
+    """Gain in dB at f of a filter of the Audio EQ Cookbook, as in AutoEq's peq.py."""
+    a = 10 ** (gain / 40)
+    w0 = 2 * math.pi * fc / fs
+    c, alpha = math.cos(w0), math.sin(w0) / (2 * q)
+    k = 2 * math.sqrt(a) * alpha
+    if kind == "PK":
+        b, d = (1 + alpha * a, -2 * c, 1 - alpha * a), (1 + alpha / a, -2 * c, 1 - alpha / a)
+    elif kind == "LSC":
+        b = (a * ((a + 1) - (a - 1) * c + k), 2 * a * ((a - 1) - (a + 1) * c), a * ((a + 1) - (a - 1) * c - k))
+        d = ((a + 1) + (a - 1) * c + k, -2 * ((a - 1) + (a + 1) * c), (a + 1) + (a - 1) * c - k)
+    else:
+        b = (a * ((a + 1) + (a - 1) * c + k), -2 * a * ((a - 1) + (a + 1) * c), a * ((a + 1) + (a - 1) * c - k))
+        d = ((a + 1) - (a - 1) * c + k, 2 * ((a - 1) - (a + 1) * c), (a + 1) - (a - 1) * c - k)
+    z = complex(math.cos(-2 * math.pi * f / fs), math.sin(-2 * math.pi * f / fs))
+    return 20 * math.log10(abs((b[0] + b[1] * z + b[2] * z * z) / (d[0] + d[1] * z + d[2] * z * z)))
+
+
 def analyzer(out):
     """
     0.11.0: the pages of the analyzer. First a tone of known level, with the headphone correction
@@ -627,10 +684,12 @@ def analyzer(out):
     tap(rid="menu")
     tap(text="Refresh", exact=True)
     tap(text="Analyzer", exact=True)
+    adb("logcat", "-c", check=False)
     tap(text="01 - Tone")
-    time.sleep(3)
+    time.sleep(4)
     sh("input keyevent KEYCODE_MEDIA_PAUSE")
     time.sleep(1)
+    eq_level(*levels())
     tap(rid="open_analyzer")
     sh("input keyevent KEYCODE_MEDIA_PLAY")
     time.sleep(6)

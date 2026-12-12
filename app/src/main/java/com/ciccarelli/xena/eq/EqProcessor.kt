@@ -73,7 +73,8 @@ class EqProcessor : BaseAudioProcessor() {
                     state[s + 3] = state[s + 2]; state[s + 2] = y
                     x = y
                 }
-                val v = (x * 32768.0).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
+                // rounded, not truncated: truncation would pull every sample towards zero
+                val v = Math.round(x * 32768.0).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
                 out.putShort(v.toShort())
                 ch = if (ch + 1 == channels) 0 else ch + 1
             }
