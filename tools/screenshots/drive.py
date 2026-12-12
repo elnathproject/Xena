@@ -576,7 +576,11 @@ def search(out):
     sh("input text glass")
     time.sleep(1)
     hide_keyboard()
-    tap(text="03 - Glass Garden", exact=True)
+    # the statistics test made «Elm Quartet - Masters», with a Glass Garden too: the one of ALBUM
+    wait_for(lambda: ALBUM in [t for t, _ in nodes("path")], "Glass Garden of the album among the results")
+    below = next(c for t, c in nodes("path") if t == ALBUM)
+    x, y = max((c for t, c in nodes("name") if t == "03 - Glass Garden" and c[1] < below[1]), key=lambda c: c[1])
+    sh(f"input tap {x} {y}")
     time.sleep(4)
     sh("input keyevent KEYCODE_MEDIA_PAUSE")  # the moving bar would hide the screen from uiautomator
     time.sleep(2)
