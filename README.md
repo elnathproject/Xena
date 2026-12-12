@@ -22,7 +22,7 @@ Export a mix from the studio into your folder, then listen to it in the car, on 
 
 - **S3 and WebDAV, directly.** Any S3-compatible bucket, or Nextcloud, ownCloud, a NAS, `rclone serve webdav`. There is no server of ours in between and no sync to wait for.
 - **A server at home too.** Xena can trust the self-signed certificate of your own Raspberry Pi, and only that one.
-- **The files you work with.** WAV, AIFF, FLAC and WavPack, besides mp3, AAC, Ogg Vorbis and Opus. Sample rate and bit depth are one press away.
+- **The files you work with.** WAV, AIFF, FLAC and WavPack, besides mp3, AAC, Ogg Vorbis and Opus. 24-bit, 32-bit and float files reach the output at their full resolution. Sample rate and bit depth are one press away.
 - **Offline when you need it.** Download a track or a folder, or play a folder of the phone.
 - **Gapless**, so an album or a continuous mix runs as you sequenced it.
 
@@ -44,7 +44,7 @@ Press and hold a track → **Info** → **Calculate statistics**. Xena reads the
 
 **A whole album at once.** The statistics of a folder put its tracks side by side, so you see at a glance whether they belong together. **Export CSV** saves all the values.
 
-**Export the mix again and Xena notices.** Results are kept on the phone; when the date or the size of a file changes, its old values are no longer used.
+**Export the mix again and Xena notices.** Results are kept on the phone; when the date or the size of a file changes, its old values are no longer used. In the settings you see how many tracks are measured and how much space they take, you can export all of them, from every server, in one CSV file for your spreadsheet, and clear them.
 
 **Numbers you can trust.** The measurements follow ITU-R BS.1770-4 and EBU R128 (Tech 3341 and 3342). They are checked with test signals built as those documents describe, and against ffmpeg on files of eight formats, with differences of no more than 0.1.
 
@@ -79,9 +79,17 @@ The graphs always show the original sound of the track, before the headphone cor
 
 Every pair of headphones colours the sound. Pick yours from about 9000 models and Xena equalizes the playback towards a reference curve, with the profiles of [AutoEq](https://github.com/jaakkopasanen/AutoEq). One tap turns the correction on and off, to compare. Your favorites work offline.
 
+The filters are computed in double precision, and lossless files stay in floating point from the decoder to the output, corrected or not: nothing is cut to 16 bits on the way.
+
 ## And it is a complete player
 
-Queue, shuffle, repeat, search in all the subfolders, cover art, playback with the screen off, controls in the notification and on the lock screen. When you open it again, the last track is where you left it.
+<img src="docs/screenshots/14-search.png" width="240" align="right" alt="Search from the top folder: an album and a track found in the subfolders, with the folder of the track">
+
+**Search in all the subfolders.** Type a few letters and Xena looks through the whole tree of the server, showing where each result is; a track found plays inside its album.
+
+Queue, shuffle, repeat, cover art, playback with the screen off, controls in the notification and on the lock screen. When you open it again, the last track is where you left it.
+
+<br clear="right">
 
 ## Getting started
 
