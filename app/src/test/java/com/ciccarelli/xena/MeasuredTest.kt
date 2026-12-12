@@ -84,4 +84,27 @@ class MeasuredTest {
             csv.split("\r\n"),
         )
     }
+
+    /** All the saved statistics: source, folder and file before the values, by source and path. */
+    @Test
+    fun csvOfEverything() {
+        fun row(source: String, key: String) = MeasureRow(source, key, "1/", "")
+        val csv = StatsCsv.all(
+            listOf(
+                row("webdav:demo@https://cloud.example.com/", "Mixes/Track 10.wav") to click,
+                row("s3:host/bucket", "loose.flac") to empty,
+                row("webdav:demo@https://cloud.example.com/", "Mixes/Track 9.wav") to track,
+            ),
+        )
+        assertEquals(
+            listOf(
+                "\ufeffsource,folder,file,duration_s,true_peak_dbtp,rms_dbfs,lufs_m_max,lufs_s_max,lufs_i,lra_lu,offset_to_-14_lufs_db",
+                "\"s3:host/bucket\",\"\",\"loose.flac\",4.0,-inf,-inf,-inf,-inf,-inf,0.0,",
+                "\"webdav:demo@https://cloud.example.com/\",\"Mixes\",\"Track 9.wav\",219.0,-0.3,-14.6,-8.0,-9.6,-12.0,6.9,-2.0",
+                "\"webdav:demo@https://cloud.example.com/\",\"Mixes\",\"Track 10.wav\",0.2,-3.0,-20.0,,,,,",
+                "",
+            ),
+            csv.split("\r\n"),
+        )
+    }
 }

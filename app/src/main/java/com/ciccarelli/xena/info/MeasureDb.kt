@@ -57,6 +57,23 @@ class MeasureDb private constructor(private val app: Context) : SQLiteOpenHelper
         writableDatabase.insertWithOnConflict(table, null, values(MeasureRow(source, key, file, value)), SQLiteDatabase.CONFLICT_REPLACE)
     }
 
+    /** Every row of [table], read one at a time. */
+    fun forEach(table: String, use: (MeasureRow) -> Unit) {
+        readableDatabase.query(table, arrayOf("source", "key", "file", "value"), null, null, null, null, null).use {
+            while (it.moveToNext()) use(MeasureRow(it.getString(0), it.getString(1), it.getString(2), it.getString(3)))
+        }
+    }
+
+    /** The table of all the saved statistics (StatsCsv.all); the curves are left out. */
+    fun statsCsv(): String {
+        val rows = ArrayList<Pair<MeasureRow, Measured>>()
+        forEach(STATS) { r ->
+            val m = Measured.decode(r.value) ?: return@forEach
+            rows += r.copy(value = "") to m.copy(stats = m.stats.copy(curve = null))
+        }
+        return StatsCsv.all(rows)
+    }
+
     /** Tracks with saved statistics, and the bytes the database takes on the phone. */
     fun usage(): Pair<Long, Long> {
         val count = readableDatabase.compileStatement("SELECT COUNT(*) FROM $STATS").use { it.simpleQueryForLong() }

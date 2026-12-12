@@ -388,4 +388,5 @@ AndroidX Media3 (ExoPlayer), Core, Activity e RecyclerView; OkHttp; icone Materi
     <string name="measures_clear">Svuota statistiche</string>
     <string name="measures_clear_ask">Svuotare le statistiche e le durate salvate? Saranno misurate di nuovo quando le chiedi.</string>
     <string name="measures_clear_ok">Svuota</string>
+    <string name="measures_export">Esporta statistiche</string>
 </resources>

@@ -6,6 +6,7 @@ package com.ciccarelli.xena.info
 
 import android.content.Context
 import com.ciccarelli.xena.data.Library
+import com.ciccarelli.xena.data.NaturalOrder
 import java.util.Locale
 
 /** The statistics of a track with its exact duration: what Xena keeps. */
@@ -89,10 +90,24 @@ object StatsCsv {
     fun of(rows: List<Pair<String, Measured?>>): String =
         (listOf(HEADER) + rows.map { (name, m) -> line(name, m) }).joinToString("", prefix = "\ufeff") { it.joinToString(",", postfix = "\r\n") }
 
+    /**
+     * Everything saved, from every source: one row per track, with the source (SourceConfig.id),
+     * the folder and the name of the file before the values, ordered by source and path.
+     */
+    fun all(rows: List<Pair<MeasureRow, Measured>>): String {
+        val sorted = rows.sortedWith(compareBy<Pair<MeasureRow, Measured>> { it.first.source }.thenBy(NaturalOrder) { it.first.key })
+        val header = listOf("source", "folder") + HEADER
+        return (listOf(header) + sorted.map { (r, m) ->
+            listOf(text(r.source), text(r.key.substringBeforeLast('/', ""))) + line(r.key.substringAfterLast('/'), m)
+        }).joinToString("", prefix = "\ufeff") { it.joinToString(",", postfix = "\r\n") }
+    }
+
+    private fun text(v: String) = "\"" + v.replace("\"", "\"\"") + "\""
+
     private fun line(name: String, m: Measured?): List<String> {
         val s = m?.stats
         return listOf(
-            "\"" + name.replace("\"", "\"\"") + "\"", number(m?.let { it.durationUs / 1e6 }), number(s?.truePeak), number(s?.rms),
+            text(name), number(m?.let { it.durationUs / 1e6 }), number(s?.truePeak), number(s?.rms),
             number(s?.momentary), number(s?.shortTerm), number(s?.integrated), number(s?.range), number(s?.let { Streaming.offset(it) }),
         )
     }

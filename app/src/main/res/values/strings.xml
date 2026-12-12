@@ -391,4 +391,5 @@ AndroidX Media3 (ExoPlayer), Core, Activity and RecyclerView; OkHttp; Material D
     <string name="measures_clear">Clear statistics</string>
     <string name="measures_clear_ask">Clear the saved statistics and durations? They will be measured again when you ask for them.</string>
     <string name="measures_clear_ok">Clear</string>
+    <string name="measures_export">Export statistics</string>
 </resources>

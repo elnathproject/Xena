@@ -926,7 +926,8 @@ def personal_cert(out):
 def measures(out):
     """
     0.13.0: the statistics and durations measured so far are in the database; the settings show
-    how many and how much space, and Clear statistics empties it.
+    how many and how much space, Export statistics writes them all in one CSV file and Clear
+    statistics empties the database.
     """
     sh("input keyevent KEYCODE_MEDIA_PAUSE")
     time.sleep(1)
@@ -940,6 +941,25 @@ def measures(out):
     if not m or int(m[1]) < 5:
         raise SystemExit(f"the saved statistics are not counted: {before!r}")
     shot(out, "18-measures.png")
+
+    # all of them in one CSV file, where the system picker says
+    tap(rid="export_measures")
+    find(text="Xena - statistics")  # the picker is open: its Save, not that of the settings
+    tap(text="Save", exact=True)
+    copy = os.path.join(out, "statistics.csv")
+    def pulled():
+        for path in sh("find /sdcard/ -name 'Xena - statistics*.csv' 2>/dev/null; true").strip().splitlines():
+            subprocess.run(["adb", "pull", path, copy], capture_output=True, text=True)
+        return os.path.exists(copy) and os.path.getsize(copy) > 0
+    wait_for(pulled, "the CSV of all the statistics is saved")
+    with open(copy, encoding="utf-8-sig", newline="") as f:
+        lines = f.read().split("\r\n")
+    print("all the statistics:", len(lines) - 2, "rows;", lines[0], "|", next((l for l in lines if "Glass Garden" in l), None))
+    if not lines[0].startswith("source,folder,file,duration_s,") or len(lines) - 2 != int(m[1]) \
+            or not any('"03 - Glass Garden.flac",219.0,' in l for l in lines):
+        raise SystemExit("the CSV of all the statistics is not right")
+
+    find(rid="clear_measures", scroll=True)
     tap(rid="clear_measures")
     tap(text="Clear", exact=True)
     find(text="Statistics of 0 tracks")

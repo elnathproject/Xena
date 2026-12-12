@@ -81,6 +81,18 @@ class SettingsActivity : ComponentActivity() {
     private var davSaved = PersonalCert.OFF
     private var importForWebDav = false
 
+    /** All the saved statistics, written where the system picker says. */
+    private val saveMeasures = registerForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        if (uri == null) return@registerForActivityResult
+        Thread {
+            val saved = runCatching {
+                val csv = MeasureDb.of(this).statsCsv()
+                (contentResolver.openOutputStream(uri) ?: error("no stream")).use { it.write(csv.toByteArray()) }
+            }.isSuccess
+            runOnUiThread { Toast.makeText(this, if (saved) R.string.stats_saved else R.string.stats_not_saved, Toast.LENGTH_SHORT).show() }
+        }.start()
+    }
+
     private val pickConf = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) importConf(uri)
     }
@@ -144,6 +156,7 @@ class SettingsActivity : ComponentActivity() {
         findViewById<Button>(R.id.test).setOnClickListener { test() }
         findViewById<Button>(R.id.save).setOnClickListener { save() }
         findViewById<Button>(R.id.clear_measures).setOnClickListener { askClearMeasures() }
+        findViewById<Button>(R.id.export_measures).setOnClickListener { saveMeasures.launch(EXPORT_NAME) }
         showMeasures()
     }
 
@@ -154,6 +167,7 @@ class SettingsActivity : ComponentActivity() {
             val (count, bytes) = MeasureDb.of(this).usage()
             runOnUiThread {
                 if (!isDestroyed) {
+                    findViewById<Button>(R.id.export_measures).isEnabled = count > 0
                     view.text = resources.getQuantityString(
                         R.plurals.measures_usage, count.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
                         count, Formatter.formatShortFileSize(this, bytes),
@@ -534,5 +548,9 @@ class SettingsActivity : ComponentActivity() {
             if (ok) R.string.conf_deleted else R.string.conf_not_deleted,
             Toast.LENGTH_LONG,
         ).show()
+    }
+
+    private companion object {
+        const val EXPORT_NAME = "Xena - statistics.csv"
     }
 }
