@@ -46,33 +46,27 @@ data class Measured(val stats: Stats, val durationUs: Long) {
 }
 
 /**
- * Statistics already computed, kept on the phone so that a track is read only once. They are valid
- * while size and date of the file stay the same: a mix exported again under the same name is
- * measured again. [source]: the identity of the source (SourceConfig.id).
+ * Statistics already computed, kept on the phone ([MeasureDb]) so that a track is read only once.
+ * They are valid while size and date of the file stay the same: a mix exported again under the
+ * same name is measured again. [source]: the identity of the source (SourceConfig.id).
  */
 class StatsStore(context: Context, private val source: String) {
-    private val prefs = context.applicationContext.getSharedPreferences("xena_stats", Context.MODE_PRIVATE)
-
-    private fun name(t: Library.Track) = "$source|${t.key}"
-    private fun file(t: Library.Track) = "${t.size}/${t.modified}|"
+    private val db = MeasureDb.of(context)
 
     fun get(t: Library.Track): Measured? =
-        prefs.getString(name(t), null)?.takeIf { it.startsWith(file(t)) }?.let { Measured.decode(it.removePrefix(file(t))) }
+        db.get(MeasureDb.STATS, source, t.key, MeasureDb.file(t.size, t.modified))?.let { Measured.decode(it) }
 
-    fun put(t: Library.Track, m: Measured) = prefs.edit().putString(name(t), file(t) + m.encode()).apply()
+    fun put(t: Library.Track, m: Measured) = db.put(MeasureDb.STATS, source, t.key, MeasureDb.file(t.size, t.modified), m.encode())
 }
 
 /** Durations already read, kept on the phone with the same rule as [StatsStore]. 0: the file does not say it. */
 class DurationStore(context: Context, private val source: String) {
-    private val prefs = context.applicationContext.getSharedPreferences("xena_durations", Context.MODE_PRIVATE)
-
-    private fun name(t: Library.Track) = "$source|${t.key}"
-    private fun file(t: Library.Track) = "${t.size}/${t.modified}|"
+    private val db = MeasureDb.of(context)
 
     fun get(t: Library.Track): Long? =
-        prefs.getString(name(t), null)?.takeIf { it.startsWith(file(t)) }?.removePrefix(file(t))?.toLongOrNull()
+        db.get(MeasureDb.DURATIONS, source, t.key, MeasureDb.file(t.size, t.modified))?.toLongOrNull()
 
-    fun put(t: Library.Track, us: Long) = prefs.edit().putString(name(t), file(t) + us).apply()
+    fun put(t: Library.Track, us: Long) = db.put(MeasureDb.DURATIONS, source, t.key, MeasureDb.file(t.size, t.modified), us.toString())
 }
 
 /** What streaming services do to a track: they bring its integrated loudness to a common level. */

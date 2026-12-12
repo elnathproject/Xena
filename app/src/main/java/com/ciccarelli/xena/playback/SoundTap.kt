@@ -51,10 +51,11 @@ object SoundTap {
      * Between the player and its audio output (a DefaultAudioSink with floating point output).
      *
      * Two paths. The sound that has a silence to take away at the start and at the end (the delay and
-     * the padding of MP3, AAC, Ogg and Opus, declared in the file) goes on unchanged: the output turns
-     * it into 16 bits, trims it and applies the headphone correction there (EqProcessor), as only its
-     * 16-bit path can trim. Everything else, that is the lossless files (FLAC, ALAC, WAV, AIFF,
-     * WavPack) at any bit depth, never has such a silence: here it becomes floating point, gets the
+     * the padding of MP3 and AAC, declared in the file) goes on unchanged: the output turns it into
+     * 16 bits, trims it and applies the headphone correction there (EqProcessor), as only its 16-bit
+     * path can trim. Everything else, that is the lossless files (FLAC, ALAC, WAV, AIFF, WavPack) at
+     * any bit depth and Vorbis and Opus (trimmed by their decoders), has no such silence left: here
+     * it becomes floating point, gets the
      * [correction] in double precision and goes on as floating point, so its quality reaches the
      * output whole. [probe] watches that path in debug builds.
      */

@@ -382,4 +382,13 @@ AndroidX Media3 (ExoPlayer), Core, Activity and RecyclerView; OkHttp; Material D
     <string name="curve_title">Loudness along the track</string>
     <string name="curve_hint">LUFS-S. Dashed: LUFS-I. Red: the highest true peak. Tap the graph to play from there.</string>
     <string name="curve_missing">Calculate again to see it: the saved results do not include it.</string>
+    <string name="measures_title">Saved measurements</string>
+    <plurals name="measures_usage">
+        <item quantity="one">Statistics of %1$d track · %2$s on the phone</item>
+        <item quantity="other">Statistics of %1$d tracks · %2$s on the phone</item>
+    </plurals>
+    <string name="measures_note">Statistics and durations already read are kept, so a track is read only once. Clearing them leaves servers and settings as they are.</string>
+    <string name="measures_clear">Clear statistics</string>
+    <string name="measures_clear_ask">Clear the saved statistics and durations? They will be measured again when you ask for them.</string>
+    <string name="measures_clear_ok">Clear</string>
 </resources>

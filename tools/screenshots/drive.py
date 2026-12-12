@@ -233,6 +233,7 @@ def main():
     formats(out)
     gapless(out)
     personal_cert(out)
+    measures(out)
 
 
 def tap_if(text, timeout=8):
@@ -920,6 +921,32 @@ def personal_cert(out):
         shot(out, "14-cert-play-fail.png")
         raise SystemExit("the track of the server with the personal certificate does not play")
     shot(out, "14-cert-playing.png")
+
+
+def measures(out):
+    """
+    0.13.0: the statistics and durations measured so far are in the database; the settings show
+    how many and how much space, and Clear statistics empties it.
+    """
+    sh("input keyevent KEYCODE_MEDIA_PAUSE")
+    time.sleep(1)
+    tap(rid="menu")
+    tap(text="Settings", exact=True)
+    find(rid="clear_measures", scroll=True)
+    time.sleep(1)
+    before = node_text("measures_usage")
+    print("saved measurements:", before)
+    m = re.match(r"Statistics of (\d+) tracks? · (.+) on the phone", before or "")
+    if not m or int(m[1]) < 5:
+        raise SystemExit(f"the saved statistics are not counted: {before!r}")
+    shot(out, "18-measures.png")
+    tap(rid="clear_measures")
+    tap(text="Clear", exact=True)
+    find(text="Statistics of 0 tracks")
+    after = node_text("measures_usage")
+    print("after clearing:", after)
+    shot(out, "18-measures-cleared.png")
+    sh("input keyevent KEYCODE_BACK")
 
 
 if __name__ == "__main__":

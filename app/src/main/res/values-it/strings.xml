@@ -379,4 +379,13 @@ AndroidX Media3 (ExoPlayer), Core, Activity e RecyclerView; OkHttp; icone Materi
     <string name="curve_title">Loudness lungo il brano</string>
     <string name="curve_hint">LUFS-S. Tratteggio: LUFS-I. Rosso: il true peak più alto. Tocca il grafico per ascoltare da lì.</string>
     <string name="curve_missing">Ricalcola per vederlo: i risultati salvati non lo comprendono.</string>
+    <string name="measures_title">Misure salvate</string>
+    <plurals name="measures_usage">
+        <item quantity="one">Statistiche di %1$d brano · %2$s sul telefono</item>
+        <item quantity="other">Statistiche di %1$d brani · %2$s sul telefono</item>
+    </plurals>
+    <string name="measures_note">Le statistiche e le durate già lette restano salvate, così ogni brano si legge una volta sola. Svuotarle non tocca server e impostazioni.</string>
+    <string name="measures_clear">Svuota statistiche</string>
+    <string name="measures_clear_ask">Svuotare le statistiche e le durate salvate? Saranno misurate di nuovo quando le chiedi.</string>
+    <string name="measures_clear_ok">Svuota</string>
 </resources>

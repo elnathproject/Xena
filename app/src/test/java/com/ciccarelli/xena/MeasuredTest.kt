@@ -5,7 +5,9 @@
 package com.ciccarelli.xena
 
 import com.ciccarelli.xena.info.Curve
+import com.ciccarelli.xena.info.MeasureRow
 import com.ciccarelli.xena.info.Measured
+import com.ciccarelli.xena.info.OldMeasures
 import com.ciccarelli.xena.info.Stats
 import com.ciccarelli.xena.info.StatsCsv
 import com.ciccarelli.xena.info.Streaming
@@ -19,6 +21,21 @@ class MeasuredTest {
     private val track = Measured(Stats(-0.31, -14.62, -8.04, -9.56, -11.96, 6.9), 219_000_000)
     private val click = Measured(Stats(-3.0, -20.0, null, null, null, null), 200_000)
     private val empty = Measured(Stats(silence, silence, silence, silence, silence, 0.0), 4_000_000)
+
+    /** The preferences of 0.11.0 and 0.12.0 become rows of the database, exactly. */
+    @Test
+    fun oldPreferencesBecomeRows() {
+        val value = track.encode()
+        assertEquals(
+            MeasureRow("webdav:demo@https://cloud.example.com/dav/", "Music/A|B/01 - Lantern.flac", "31457280/2026-11-02T10:00:00Z", value),
+            OldMeasures.row("webdav:demo@https://cloud.example.com/dav/|Music/A|B/01 - Lantern.flac", "31457280/2026-11-02T10:00:00Z|$value"),
+        )
+        assertEquals(MeasureRow("s3:host/bucket", "x.wav", "12/", "219000000"), OldMeasures.row("s3:host/bucket|x.wav", "12/|219000000"))
+        for ((name, v) in listOf("no-bar" to "1/|x", "|key" to "1/|x", "source|" to "1/|x", "s|k" to "no-bar", "s|k" to "|x")) {
+            assertNull("$name $v", OldMeasures.row(name, v))
+        }
+        assertEquals(track, Measured.decode(OldMeasures.row("s|k", "1/d|$value")!!.value))
+    }
 
     @Test
     fun savedAndReadBack() {

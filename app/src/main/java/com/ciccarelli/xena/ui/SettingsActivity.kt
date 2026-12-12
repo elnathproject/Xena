@@ -10,6 +10,7 @@ import android.os.Bundle
 import android.provider.DocumentsContract
 import android.text.Editable
 import android.text.TextWatcher
+import android.text.format.Formatter
 import android.view.View
 import android.widget.ArrayAdapter
 import android.widget.AutoCompleteTextView
@@ -27,6 +28,7 @@ import com.ciccarelli.xena.data.ConfigStore
 import com.ciccarelli.xena.data.Library
 import com.ciccarelli.xena.data.RcloneConf
 import com.ciccarelli.xena.data.RcloneRemote
+import com.ciccarelli.xena.info.MeasureDb
 import com.ciccarelli.xena.net.Certs
 import com.ciccarelli.xena.net.PersonalCert
 import com.ciccarelli.xena.net.PinnedCert
@@ -141,6 +143,37 @@ class SettingsActivity : ComponentActivity() {
         bucket.setOnClickListener { showBuckets() }
         findViewById<Button>(R.id.test).setOnClickListener { test() }
         findViewById<Button>(R.id.save).setOnClickListener { save() }
+        findViewById<Button>(R.id.clear_measures).setOnClickListener { askClearMeasures() }
+        showMeasures()
+    }
+
+    /** Count and size of the saved measurements, read away from the main thread. */
+    private fun showMeasures() {
+        val view = findViewById<TextView>(R.id.measures_usage)
+        Thread {
+            val (count, bytes) = MeasureDb.of(this).usage()
+            runOnUiThread {
+                if (!isDestroyed) {
+                    view.text = resources.getQuantityString(
+                        R.plurals.measures_usage, count.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
+                        count, Formatter.formatShortFileSize(this, bytes),
+                    )
+                }
+            }
+        }.start()
+    }
+
+    private fun askClearMeasures() {
+        AlertDialog.Builder(this)
+            .setMessage(R.string.measures_clear_ask)
+            .setPositiveButton(R.string.measures_clear_ok) { _, _ ->
+                Thread {
+                    MeasureDb.of(this).clear()
+                    runOnUiThread { if (!isDestroyed) showMeasures() }
+                }.start()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     override fun onDestroy() {
