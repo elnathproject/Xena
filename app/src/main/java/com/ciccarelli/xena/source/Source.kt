@@ -6,6 +6,10 @@ package com.ciccarelli.xena.source
 
 import com.ciccarelli.xena.net.PersonalCert
 import java.io.IOException
+import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * A file of a remote folder: key relative to the root of the source («A/B/01.mp3»), size and date
@@ -74,7 +78,68 @@ interface MusicSource {
 
     /** To be called at read time: for S3 it creates a presigned URL that expires. */
     fun playable(key: String): Playable
+
+    /**
+     * Everything under [prefix] at any depth, handed to [piece] a listing at a time as it arrives
+     * ([piece] is never called by two threads at once). By default one folder after the other.
+     */
+    fun walk(prefix: String, stop: () -> Boolean, piece: (Listing) -> Unit): Walked = walkFolders(this, prefix, 1, stop, piece)
 }
+
+/** How a [MusicSource.walk] ended: folders that could not be read, and whether it was cut short. */
+data class Walked(val unreadable: Int, val cut: Boolean)
+
+/**
+ * Visits [prefix] and its subfolders with [threads] listings at a time, for the sources that can
+ * only list one folder at a time. A folder that cannot be read is counted and skipped, except the
+ * first one, whose error is thrown. Hidden folders («.*») are skipped, as in the list on screen; the
+ * walk stops past [MAX_DEPTH] levels or [MAX_FOLDERS] folders, against loops of links on a server.
+ */
+fun walkFolders(source: MusicSource, prefix: String, threads: Int, stop: () -> Boolean, piece: (Listing) -> Unit): Walked {
+    val pool = Executors.newFixedThreadPool(threads)
+    val pending = AtomicInteger()
+    val visited = AtomicInteger()
+    val unreadable = AtomicInteger()
+    val cut = AtomicInteger()
+    val done = CountDownLatch(1)
+    val first = ConcurrentLinkedQueue<Exception>()
+    val lock = Any()
+    val depth0 = prefix.count { it == '/' }
+    fun visit(p: String) {
+        if (visited.incrementAndGet() > MAX_FOLDERS || p.count { it == '/' } - depth0 > MAX_DEPTH) {
+            cut.set(1)
+            return
+        }
+        pending.incrementAndGet() // before the task: the count reaches zero only after the last folder
+        pool.execute {
+            try {
+                if (!stop()) {
+                    val listing = source.list(p)
+                    synchronized(lock) { piece(listing) }
+                    for (f in listing.folders) {
+                        val name = f.removePrefix(p).trimEnd('/')
+                        if (f.startsWith(p) && name.isNotEmpty() && !name.contains('/') && !name.startsWith(".")) visit(f)
+                    }
+                }
+            } catch (e: Exception) {
+                if (p == prefix) first += e else unreadable.incrementAndGet()
+            } finally {
+                if (pending.decrementAndGet() == 0) done.countDown()
+            }
+        }
+    }
+    try {
+        visit(prefix)
+        done.await()
+    } finally {
+        pool.shutdownNow()
+    }
+    first.peek()?.let { throw it }
+    return Walked(unreadable.get(), cut.get() == 1 || stop())
+}
+
+private const val MAX_DEPTH = 40
+private const val MAX_FOLDERS = 50_000
 
 /** Settings of a source. toString() never shows the credentials. */
 interface SourceConfig {

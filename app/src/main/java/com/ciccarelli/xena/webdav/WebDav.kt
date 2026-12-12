@@ -18,6 +18,7 @@ import com.ciccarelli.xena.source.RemoteFile
 import com.ciccarelli.xena.source.SourceConfig
 import com.ciccarelli.xena.source.SourceException
 import com.ciccarelli.xena.source.normalizePrefix
+import com.ciccarelli.xena.source.walkFolders
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -91,6 +92,9 @@ class WebDavClient(private val cfg: WebDavConfig) : MusicSource {
         requireHttps()
         return Playable(urlFor(key), auth?.let { mapOf("Authorization" to it) } ?: emptyMap())
     }
+
+    /** Many servers refuse «Depth: infinity»: one folder at a time, four at once. */
+    override fun walk(prefix: String, stop: () -> Boolean, piece: (Listing) -> Unit) = walkFolders(this, prefix, 4, stop, piece)
 
     override fun list(prefix: String): Listing {
         requireHttps()

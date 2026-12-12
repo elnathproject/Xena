@@ -81,7 +81,7 @@ Every pair of headphones colours the sound. Pick yours from about 9000 models an
 
 ## And it is a complete player
 
-Queue, shuffle, repeat, search, cover art, playback with the screen off, controls in the notification and on the lock screen. When you open it again, the last track is where you left it.
+Queue, shuffle, repeat, search in all the subfolders, cover art, playback with the screen off, controls in the notification and on the lock screen. When you open it again, the last track is where you left it.
 
 ## Getting started
 

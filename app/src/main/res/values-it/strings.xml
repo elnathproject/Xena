@@ -225,10 +225,21 @@
     <string name="dl_where">I download vanno in «%1$s».</string>
 
     <!-- Ricerca, interruttore delle cuffie, coda -->
-    <string name="search">Cerca in questa cartella</string>
-    <string name="search_hint">Cerca in questa cartella</string>
+    <string name="search">Cerca qui e nelle sottocartelle</string>
+    <string name="search_hint">Cerca qui e nelle sottocartelle</string>
     <string name="search_close">Chiudi la ricerca</string>
-    <string name="search_none">Niente in questa cartella corrisponde alla ricerca.</string>
+    <string name="search_none">Niente qui o nelle sottocartelle corrisponde alla ricerca.</string>
+    <string name="search_more">Sono mostrati solo i primi %1$d risultati. Aggiungi una parola per restringere la ricerca.</string>
+    <string name="search_failed">Non riesco a leggere le sottocartelle. %1$s</string>
+    <string name="search_cut">Troppe cartelle, non le ho cercate tutte.</string>
+    <plurals name="search_reading">
+        <item quantity="one">Leggo le sottocartelle… %d brano finora</item>
+        <item quantity="other">Leggo le sottocartelle… %d brani finora</item>
+    </plurals>
+    <plurals name="search_unreadable">
+        <item quantity="one">Non riesco a leggere %d cartella.</item>
+        <item quantity="other">Non riesco a leggere %d cartelle.</item>
+    </plurals>
     <string name="eq_toggle">Correzione cuffie</string>
     <string name="eq_toggle_on">Correzione cuffie attiva (%1$s). Tocca per spegnerla, tieni premuto per scegliere un altro modello.</string>
     <string name="eq_toggle_off">Correzione cuffie spenta. Tocca per riaccendere %1$s, tieni premuto per scegliere un altro modello.</string>

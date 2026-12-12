@@ -547,15 +547,41 @@ def queue(out):
 
 
 def search(out):
-    """0.7.0: the magnifier filters the folder on screen, accents and case ignored."""
+    """
+    0.7.0: the magnifier filters the folder on screen, accents and case ignored. 0.13.0: also in its
+    subfolders, with the folder of each result below its name; a track found there plays with its album.
+    """
     tap(rid="search")
     sh("input text GLASS")
     time.sleep(1)
     hide_keyboard()
     wait_for(lambda: [t for t, _ in nodes("name")] == ["03 - Glass Garden"], "search for «glass»")
-    shot(out, "11-search.png")
     tap(rid="search_close")
     wait_for(lambda: len(nodes("name")) >= 4, "the whole folder after closing the search")
+    # from the top of the server: a folder and a track of another album
+    tap(text="cloud.example.com", exact=True)
+    find(text=ALBUM)
+    tap(rid="search")
+    sh("input text night")
+    time.sleep(1)
+    hide_keyboard()
+    wait_for(lambda: {ALBUM, "04 - Night Market"} <= {t for t, _ in nodes("name")}, "search for «night» in the subfolders")
+    print("search in the subfolders:", [t for t, _ in nodes("name")], [t for t, _ in nodes("path")])
+    if "Harbour Lights - Field Recordings" not in [t for t, _ in nodes("path")]:
+        raise SystemExit("the folder of a result is not shown")
+    shot(out, "11-search.png")
+    tap(rid="search_close")
+    tap(rid="search")
+    sh("input text glass")
+    time.sleep(1)
+    hide_keyboard()
+    tap(text="03 - Glass Garden", exact=True)
+    time.sleep(4)
+    sh("input keyevent KEYCODE_MEDIA_PAUSE")  # the moving bar would hide the screen from uiautomator
+    time.sleep(2)
+    wait_for(lambda: node_text("title") == ALBUM and "Glass Garden" in (node_text("now_playing") or ""),
+             "a track found in a subfolder plays in its album")
+    print("search: played from the subfolder in", node_text("title"))
 
 
 def headphones(out):

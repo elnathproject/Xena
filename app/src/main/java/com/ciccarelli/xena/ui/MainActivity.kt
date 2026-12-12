@@ -15,6 +15,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.text.Editable
@@ -50,6 +51,7 @@ import com.ciccarelli.xena.data.ConfigStore
 import com.ciccarelli.xena.data.Library
 import com.ciccarelli.xena.data.LocalPaths
 import com.ciccarelli.xena.data.MediaIds
+import com.ciccarelli.xena.data.SearchIndex
 import com.ciccarelli.xena.data.Where
 import com.ciccarelli.xena.download.DownloadService
 import com.ciccarelli.xena.download.Downloads
@@ -63,6 +65,7 @@ import com.google.common.util.concurrent.ListenableFuture
 import java.io.IOException
 import java.util.Locale
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Folder browsing and player controls (dark interface «B»). At the top, where the music comes from:
@@ -71,7 +74,7 @@ import java.util.concurrent.Executors
  * at the bottom with a draggable progress bar, which expands to show time, shuffle and repeat.
  * Press and hold a track or a folder of the server to download it, or a track to queue it or to
  * read its info. Next to Server and Phone, the headphones switch the headphone correction on and
- * off; the magnifier searches the folder on screen.
+ * off; the magnifier searches the folder on screen and its subfolders.
  */
 class MainActivity : ComponentActivity() {
     private lateinit var sources: LinearLayout
@@ -102,8 +105,25 @@ class MainActivity : ComponentActivity() {
     /** Words typed in the search bar: the list shows only the folders and tracks that match. */
     private var query = ""
 
-    /** [content] filtered by [query]: what the list shows. */
+    /** [content] filtered by [query], with what the search found in the subfolders: what the list shows. */
     private var shown = Library.Content(emptyList(), emptyList(), 0)
+
+    /**
+     * The folders and tracks below the folder where the search was first opened, gathered in the
+     * background; kept for [INDEX_LIFE] while Xena is open, for the searches in that folder and in those
+     * inside it. [indexOf] says of which view and source it is.
+     */
+    private var index: SearchIndex? = null
+    private var indexOf = ""
+    private var indexTime = 0L
+    private var indexStop: AtomicBoolean? = null
+    private var refreshPosted = false
+
+    /** True once the folder on screen has been listed: only then the search can speak in the status line. */
+    private var listed = false
+
+    /** A track found by the search in another folder: played as soon as its folder is open. */
+    private var playAfterLoad: String? = null
 
     // Kept in a field: SharedPreferences holds its listeners only weakly.
     private val eqListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> main.post { updateEqToggle() } }
@@ -163,6 +183,12 @@ class MainActivity : ComponentActivity() {
     private companion object {
         /** «Parent folder» row at the top of the list. */
         val UP = Any()
+
+        /** How long what the search gathered stays valid: then the subfolders are read again. */
+        const val INDEX_LIFE = 10 * 60 * 1000L
+
+        /** The most rows a search shows. */
+        const val LIMIT = 500
     }
 
     private var controllerFuture: ListenableFuture<MediaController>? = null
@@ -225,7 +251,16 @@ class MainActivity : ComponentActivity() {
             when (val item = adapter.getItem(position)) {
                 UP -> open(Library.parent(prefix))
                 is Library.Folder -> open(item.prefix)
-                is Library.Track -> playFrom(content.tracks.indexOf(item)) // the whole folder, also when searching
+                is Library.Track -> {
+                    // the whole folder, also when searching; a track found in a subfolder opens its own
+                    val i = content.tracks.indexOfFirst { it.key == item.key }
+                    if (i >= 0) {
+                        playFrom(i)
+                    } else {
+                        open(Library.parent(item.key))
+                        playAfterLoad = item.key
+                    }
+                }
             }
         }
         listView.setOnItemLongClickListener { _, view, position, _ -> itemMenu(view, adapter.getItem(position)) }
@@ -367,6 +402,7 @@ class MainActivity : ComponentActivity() {
         info?.dismiss()
         folderStats?.dismiss()
         durations.close()
+        indexStop?.set(true)
         io.shutdownNow()
         super.onDestroy()
     }
@@ -425,6 +461,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun openSearch() {
+        startIndex()
         searchBar.visibility = View.VISIBLE
         searchField.requestFocus()
         getSystemService(InputMethodManager::class.java).showSoftInput(searchField, InputMethodManager.SHOW_IMPLICIT)
@@ -442,17 +479,94 @@ class MainActivity : ComponentActivity() {
         getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(searchField.windowToken, 0)
     }
 
+    private fun indexId() = where.name + "|" + config?.id
+
+    /**
+     * Starts gathering the folders and tracks below the folder on screen, unless what was gathered
+     * already covers it: same source, a folder that contains this one, not older than [INDEX_LIFE].
+     */
+    private fun startIndex() {
+        val cfg = config ?: return
+        val old = index
+        if (old != null && indexOf == indexId() && prefix.startsWith(old.root) && old.failure == null &&
+            (!old.complete || SystemClock.elapsedRealtime() - indexTime < INDEX_LIFE)
+        ) {
+            return
+        }
+        indexStop?.set(true)
+        val built = SearchIndex(prefix)
+        val stop = AtomicBoolean(false)
+        index = built
+        indexOf = indexId()
+        indexTime = SystemClock.elapsedRealtime()
+        indexStop = stop
+        Thread {
+            try {
+                val walked = cfg.client().walk(built.root, { stop.get() }) { piece ->
+                    built.add(piece)
+                    main.post { refreshSoon() }
+                }
+                built.unreadable = walked.unreadable
+                built.cut = walked.cut && !stop.get()
+            } catch (e: Exception) {
+                built.failure = e
+            }
+            built.complete = true
+            main.post { if (index === built) applyFilter() }
+        }.apply {
+            name = "xena-search"
+            isDaemon = true
+        }.start()
+    }
+
+    /** While the subfolders are read, the results grow: the list is redone at most a few times a second. */
+    private fun refreshSoon() {
+        if (refreshPosted) return
+        refreshPosted = true
+        main.postDelayed({
+            refreshPosted = false
+            if (query.isNotBlank()) applyFilter()
+        }, 400)
+    }
+
     /** Recomputes the rows after a new listing or a new search. */
     private fun applyFilter() {
-        shown = Library.filter(content, query)
+        val here = Library.filter(content, query)
+        val idx = index?.takeIf { query.isNotBlank() && indexOf == indexId() && prefix.startsWith(it.root) }
+        val found = idx?.search(query, prefix)
+        shown = if (found == null) here else Library.Content(
+            (here.folders + found.folders).distinct(),
+            (here.tracks + found.tracks).distinctBy { it.key },
+            content.otherFiles,
+        )
         adapter.notifyDataSetChanged()
-        val none = getString(R.string.search_none)
-        if (query.isNotBlank() && content.tracks.size + content.folders.size > 0) {
-            showStatus(if (shown.tracks.isEmpty() && shown.folders.isEmpty()) none else "")
-        } else if (statusView.text.toString() == none) {
+        val status = when {
+            query.isBlank() || !listed -> null
+            idx == null -> if (shown.tracks.isEmpty() && shown.folders.isEmpty()) getString(R.string.search_none) else ""
+            !idx.complete -> resources.getQuantityString(R.plurals.search_reading, idx.trackCount, idx.trackCount)
+            else -> listOfNotNull(
+                idx.failure?.let { getString(R.string.search_failed, describe(it)) },
+                getString(R.string.search_none).takeIf { shown.tracks.isEmpty() && shown.folders.isEmpty() },
+                getString(R.string.search_more, LIMIT).takeIf { found?.more == true },
+                idx.unreadable.takeIf { it > 0 }?.let { resources.getQuantityString(R.plurals.search_unreadable, it, it) },
+                getString(R.string.search_cut).takeIf { idx.cut },
+            ).joinToString("\n")
+        }
+        if (status != null) {
+            searchStatus = status
+            showStatus(status)
+        } else if (searchStatus.isNotEmpty() && statusView.text.toString() == searchStatus) {
+            searchStatus = ""
             showStatus("")
         }
     }
+
+    /** The last line the search wrote in the status line, to clear it when the search ends. */
+    private var searchStatus = ""
+
+    /** A row of the server view already downloaded: only rows of the folder on screen are known. */
+    private fun isLocal(key: String, name: String) =
+        Library.parent(key.trimEnd('/')) == prefix && LocalPaths.segment(name) in local
 
     /** ⋮ → About: what Xena is, version, credits, author and license, with links that open in the browser. */
     private fun about() {
@@ -589,6 +703,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun open(newPrefix: String) {
+        playAfterLoad = null
         closeSearch()
         prefix = newPrefix
         config?.let { rememberPrefix(it, newPrefix) }
@@ -602,14 +717,14 @@ class MainActivity : ComponentActivity() {
         val actions = mutableListOf<Pair<String, () -> Unit>>()
         when (where) {
             Where.REMOTE -> when (item) {
-                is Library.Track -> if (LocalPaths.segment(item.name) in local) {
+                is Library.Track -> if (isLocal(item.key, item.name)) {
                     actions += getString(R.string.dl_remove) to { removeDownload(Downloads.path(cfg.label, item.key), Library.title(item.name), Folder.DOWNLOADS) }
                 } else {
                     actions += getString(R.string.dl_track) to { download(listOf(item.key)) }
                 }
                 is Library.Folder -> {
                     actions += getString(R.string.dl_folder) to { download(listOf(item.prefix)) }
-                    if (LocalPaths.segment(item.name) in local) {
+                    if (isLocal(item.prefix, item.name)) {
                         actions += getString(R.string.dl_remove_folder) to { removeDownload(Downloads.path(cfg.label, item.prefix), item.name, Folder.DOWNLOADS) }
                     }
                 }
@@ -796,6 +911,7 @@ class MainActivity : ComponentActivity() {
         content = Library.Content(emptyList(), emptyList(), 0)
         shown = content
         local = emptySet()
+        listed = false
         adapter.notifyDataSetChanged()
         if (cfg == null) {
             showStatus(getString(if (w == Where.PHONE) R.string.phone_none else R.string.no_settings))
@@ -854,6 +970,7 @@ class MainActivity : ComponentActivity() {
 
     private fun show(result: Result<Library.Content>) {
         result.onFailure {
+            playAfterLoad = null
             content = Library.Content(emptyList(), emptyList(), 0)
             shown = content
             adapter.notifyDataSetChanged()
@@ -861,6 +978,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         content = result.getOrThrow()
+        listed = true
         playFolder.isEnabled = content.tracks.isNotEmpty()
         subtitleView.text = listOfNotNull(
             count(R.plurals.count_tracks, content.tracks.size),
@@ -876,6 +994,11 @@ class MainActivity : ComponentActivity() {
             },
         )
         applyFilter()
+        playAfterLoad?.let { key ->
+            playAfterLoad = null
+            val i = content.tracks.indexOfFirst { it.key == key }
+            if (i >= 0) playFrom(i)
+        }
     }
 
     private fun count(plural: Int, n: Int) = if (n == 0) null else resources.getQuantityString(plural, n, n)
@@ -1059,6 +1182,15 @@ class MainActivity : ComponentActivity() {
             val marker = v.findViewById<TextView>(R.id.marker)
             val name = v.findViewById<TextView>(R.id.name)
             val format = v.findViewById<TextView>(R.id.format)
+            val path = v.findViewById<TextView>(R.id.path)
+            // in the results of a search, where a row is, when it is not in the folder on screen
+            val inside = when (val item = getItem(position)) {
+                is Library.Folder -> Library.parent(item.prefix)
+                is Library.Track -> Library.parent(item.key)
+                else -> prefix
+            }.removePrefix(prefix).trimEnd('/')
+            path.text = inside.replace("/", " / ")
+            path.visibility = if (inside.isEmpty()) View.GONE else View.VISIBLE
             val duration = v.findViewById<TextView>(R.id.duration)
             duration.visibility = if (getItem(position) is Library.Track) View.VISIBLE else View.GONE
             val text = getColor(R.color.xena_text)
@@ -1083,7 +1215,8 @@ class MainActivity : ComponentActivity() {
                 }
                 is Library.Track -> {
                     val playing = controller?.currentMediaItem?.mediaId == MediaIds.of(where, item.key)
-                    marker.text = if (playing) "♪" else (content.tracks.indexOf(item) + 1).toString()
+                    val number = content.tracks.indexOf(item) + 1 // 0: found by the search in a subfolder
+                    marker.text = if (playing) "♪" else if (number > 0) number.toString() else ""
                     marker.setTextColor(if (playing) accent else faint)
                     name.text = Library.title(item.name)
                     name.setTextColor(if (playing) getColor(R.color.xena_accent_light) else text)
@@ -1091,7 +1224,7 @@ class MainActivity : ComponentActivity() {
                     val ext = item.name.substringAfterLast('.', "").uppercase()
                     format.text = when {
                         where != Where.REMOTE -> ext
-                        LocalPaths.segment(item.name) in local -> "✓ $ext" // downloaded: plays without network
+                        isLocal(item.key, item.name) -> "✓ $ext" // downloaded: plays without network
                         item.key in Downloads.pending -> "… $ext"
                         else -> ext
                     }

@@ -229,10 +229,21 @@
     <string name="dl_where">Downloads go into «%1$s».</string>
 
     <!-- Search, headphone switch, queue -->
-    <string name="search">Search in this folder</string>
-    <string name="search_hint">Search in this folder</string>
+    <string name="search">Search here and in the subfolders</string>
+    <string name="search_hint">Search here and in the subfolders</string>
     <string name="search_close">Close the search</string>
-    <string name="search_none">Nothing in this folder matches the search.</string>
+    <string name="search_none">Nothing here or in the subfolders matches the search.</string>
+    <string name="search_more">Only the first %1$d results: add a word to narrow the search.</string>
+    <string name="search_failed">The subfolders could not be read. %1$s</string>
+    <string name="search_cut">Too many folders: not all of them were searched.</string>
+    <plurals name="search_reading">
+        <item quantity="one">Reading the subfolders… %d track so far</item>
+        <item quantity="other">Reading the subfolders… %d tracks so far</item>
+    </plurals>
+    <plurals name="search_unreadable">
+        <item quantity="one">%d folder could not be read.</item>
+        <item quantity="other">%d folders could not be read.</item>
+    </plurals>
     <string name="eq_toggle">Headphone correction</string>
     <string name="eq_toggle_on">Headphone correction on (%1$s). Tap to turn it off, press and hold to choose another model.</string>
     <string name="eq_toggle_off">Headphone correction off. Tap to turn %1$s back on, press and hold to choose another model.</string>

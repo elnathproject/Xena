@@ -15,6 +15,7 @@ import com.ciccarelli.xena.source.Problem
 import com.ciccarelli.xena.source.RemoteFile
 import com.ciccarelli.xena.source.SourceConfig
 import com.ciccarelli.xena.source.SourceException
+import com.ciccarelli.xena.source.Walked
 import com.ciccarelli.xena.source.normalizePrefix
 import java.io.ByteArrayInputStream
 import java.io.IOException
@@ -116,8 +117,10 @@ class S3Client(
 
     override fun playable(key: String) = Playable(presignedGet(key))
 
-    fun listPage(prefix: String, token: String? = null, maxKeys: Int? = null): ListPage {
-        val params = linkedMapOf("list-type" to "2", "delimiter" to "/", "prefix" to prefix)
+    /** A page of the listing of a folder; with [delimiter] false, of every file below it at any depth. */
+    fun listPage(prefix: String, token: String? = null, maxKeys: Int? = null, delimiter: Boolean = true): ListPage {
+        val params = linkedMapOf("list-type" to "2", "prefix" to prefix)
+        if (delimiter) params["delimiter"] = "/"
         if (token != null) params["continuation-token"] = token
         if (maxKeys != null) params["max-keys"] = maxKeys.toString()
         return parseListPage(get(signedUrl(bucketPath(), params, 300)))
@@ -148,6 +151,20 @@ class S3Client(
             if (++pages > 10_000) throw S3Exception(Problem.LISTING_TOO_LONG)
         } while (token != null)
         return Listing(folders, files)
+    }
+
+    /** S3 has no real folders: the whole tree comes as one list of keys, a thousand at a time. */
+    override fun walk(prefix: String, stop: () -> Boolean, piece: (Listing) -> Unit): Walked {
+        var token: String? = null
+        var pages = 0
+        do {
+            if (stop()) return Walked(0, true)
+            val page = listPage(prefix, token, delimiter = false)
+            piece(Listing(emptyList(), page.files))
+            token = page.nextToken
+            if (++pages > 10_000) return Walked(0, true)
+        } while (token != null)
+        return Walked(0, false)
     }
 
     private fun get(url: String): ByteArray {
