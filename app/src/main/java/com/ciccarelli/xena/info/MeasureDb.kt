@@ -64,14 +64,14 @@ class MeasureDb private constructor(private val app: Context) : SQLiteOpenHelper
         }
     }
 
-    /** The table of all the saved statistics (StatsCsv.all); the curves are left out. */
-    fun statsCsv(): String {
+    /** The table of all the saved statistics (StatsCsv.all); the curves are left out. [phone]: name of the Phone view. */
+    fun statsCsv(phone: String): String {
         val rows = ArrayList<Pair<MeasureRow, Measured>>()
         forEach(STATS) { r ->
             val m = Measured.decode(r.value) ?: return@forEach
             rows += r.copy(value = "") to m.copy(stats = m.stats.copy(curve = null))
         }
-        return StatsCsv.all(rows)
+        return StatsCsv.all(rows, phone)
     }
 
     /** Tracks with saved statistics, and the bytes the database takes on the phone. */

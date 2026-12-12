@@ -11,7 +11,7 @@
     <string name="play_pause">Play o pausa</string>
     <string name="seek">Posizione nel brano</string>
     <string name="up">Cartella superiore</string>
-    <string name="no_settings">Inserisci i dati di accesso dal menu ⋮ → Impostazioni.</string>
+    <string name="no_settings">Inserisci i dati di accesso dal menu ⋮ → Connessione al server.</string>
     <string name="loading">Caricamento…</string>
     <string name="no_tracks">Nessun brano in questa cartella.</string>
     <string name="empty_folder">Cartella vuota.</string>
@@ -54,7 +54,7 @@
     <string name="keys_note">Le credenziali restano solo su questo telefono, cifrate. Meglio credenziali in sola lettura, limitate alla cartella della musica.</string>
     <string name="test">Prova la connessione</string>
     <string name="save">Salva</string>
-    <string name="saved">Impostazioni salvate.</string>
+    <string name="saved">Connessione salvata.</string>
     <string name="cert_switch">Accetta un certificato personale per questo server</string>
     <string name="cert_explain">Per un server tuo con un certificato creato da te, per esempio una Raspberry Pi in casa. Xena accetta solo quel certificato e solo per questo server: tutte le altre connessioni sono verificate come sempre.</string>
     <string name="cert_none">Nessun certificato salvato. Importalo da un file oppure premi Prova la connessione per vedere quello del server.</string>
@@ -118,8 +118,8 @@
     <string name="err_unreachable">Server irraggiungibile: %1$s. Controlla l\'indirizzo e la connessione.</string>
     <string name="err_timeout">Il server %1$s non risponde (tempo scaduto).</string>
     <string name="err_tls">Connessione sicura con %1$s non riuscita.</string>
-    <string name="err_cert_not_saved">%1$s usa un certificato che il telefono non riconosce e per questo server non è salvato un certificato personale. Nelle impostazioni premi Prova la connessione per vederlo e accettarlo.</string>
-    <string name="err_cert_changed">Il certificato di %1$s è cambiato e non è accettato. Nuova impronta SHA-256: %2$s. Per accettarlo premi Prova la connessione nelle impostazioni e conferma.</string>
+    <string name="err_cert_not_saved">%1$s usa un certificato che il telefono non riconosce e per questo server non è salvato un certificato personale. In ⋮ → Connessione al server premi Prova la connessione per vederlo e accettarlo.</string>
+    <string name="err_cert_changed">Il certificato di %1$s è cambiato e non è accettato. Nuova impronta SHA-256: %2$s. Per accettarlo premi Prova la connessione in ⋮ → Connessione al server e conferma.</string>
     <string name="err_cert_expired">Il certificato salvato di %1$s è scaduto il %2$s. Rinnovalo sul server, poi accetta quello nuovo con Prova la connessione.</string>
     <string name="err_cert_not_yet_valid">Il certificato salvato di %1$s è valido solo dal %2$s: controlla la data del telefono.</string>
     <string name="err_network">Errore di rete (%1$s).</string>
@@ -175,7 +175,7 @@
     <string name="start_remote">Su un server (S3 o WebDAV)</string>
     <string name="start_phone">In una cartella di questo telefono</string>
     <string name="choose_folder">Scegli la cartella</string>
-    <string name="phone_none">Nessuna cartella del telefono scelta: tocca di nuovo Telefono, oppure menu ⋮ → Cartella del telefono.</string>
+    <string name="phone_none">Nessuna cartella del telefono scelta: tocca di nuovo Telefono, oppure menu ⋮ → Impostazioni.</string>
     <string name="err_local_access">La cartella del telefono non è più leggibile: sceglila di nuovo dal menu ⋮.</string>
     <string name="err_local_not_found">Non trovato sul telefono: aggiorna la cartella.</string>
 
@@ -188,7 +188,7 @@
     <string name="dl_delete">Elimina</string>
     <string name="dl_delete_confirm">Eliminare «%1$s» dal telefono?</string>
     <string name="dl_delete_failed">Non è stato possibile eliminarlo: aggiorna la cartella e riprova.</string>
-    <string name="dl_choose_folder">Scegli la cartella in cui Xena creerà la sua cartella «Xena» per i download (per esempio Musica, o la cartella della tua musica nella vista Telefono). I download sono normali file che possono suonare anche le altre app.</string>
+    <string name="dl_choose_folder">Scegli la cartella in cui Xena creerà la sua cartella «Xena» per i download (per esempio Musica, o la cartella della tua musica che apri con «Telefono»). I download sono normali file che possono suonare anche le altre app.</string>
     <string name="dl_started">Download avviato: l\'avanzamento è nella notifica.</string>
     <string name="dl_channel">Download</string>
     <string name="dl_preparing">Preparazione del download…</string>
@@ -211,12 +211,6 @@
     <string name="repeat_one">Ripeti questo brano</string>
 
     <!-- Folders of the phone and of the downloads -->
-    <string name="menu_phone_folder">Cartella del telefono</string>
-    <string name="menu_downloads_folder">Cartella dei download</string>
-    <string name="folder_phone_current">La vista Telefono mostra la cartella «%1$s» e le sue sottocartelle.</string>
-    <string name="folder_phone_none">Nessuna cartella del telefono scelta.</string>
-    <string name="folder_downloads_current">I download vanno in «%1$s».\n\nSe cambi cartella, i brani già scaricati restano dove sono: Xena segna e suona dal telefono solo quelli nella cartella in uso.</string>
-    <string name="folder_downloads_none">Nessuna cartella dei download scelta: Xena la chiede al primo download.</string>
     <string name="change">Cambia</string>
     <string name="close">Chiudi</string>
     <string name="dl_confirm">I download andranno in «%1$s».</string>
@@ -380,13 +374,21 @@ AndroidX Media3 (ExoPlayer), Core, Activity e RecyclerView; OkHttp; icone Materi
     <string name="curve_hint">LUFS-S. Tratteggio: LUFS-I. Rosso: il true peak più alto. Tocca il grafico per ascoltare da lì.</string>
     <string name="curve_missing">Ricalcola per vederlo: i risultati salvati non lo comprendono.</string>
     <string name="measures_title">Misure salvate</string>
-    <plurals name="measures_usage">
-        <item quantity="one">Statistiche di %1$d brano · %2$s sul telefono</item>
-        <item quantity="other">Statistiche di %1$d brani · %2$s sul telefono</item>
-    </plurals>
-    <string name="measures_note">Le statistiche e le durate già lette restano salvate, così ogni brano si legge una volta sola. Svuotarle non tocca server e impostazioni.</string>
+    <string name="measures_note">Statistiche e durate di tutte le fonti, server e telefono, così ogni brano si legge una volta sola. Svuotarle non tocca server e impostazioni.</string>
     <string name="measures_clear">Svuota statistiche</string>
     <string name="measures_clear_ask">Svuotare le statistiche e le durate salvate? Saranno misurate di nuovo quando le chiedi.</string>
     <string name="measures_clear_ok">Svuota</string>
     <string name="measures_export">Esporta statistiche</string>
+    <string name="server_connection">Connessione al server</string>
+    <string name="prefs_local_title">Musica locale</string>
+    <string name="prefs_local_note">Quando tocchi «Telefono», Xena mostra questa cartella e le sue sottocartelle.</string>
+    <string name="prefs_downloads_title">Cartella dei download</string>
+    <string name="prefs_downloads_note">Qui Xena salva i brani e le cartelle che scarichi dal server, per ascoltarli senza rete. Se la cambi, i brani già scaricati restano dove sono.</string>
+    <string name="prefs_no_folder">Nessuna cartella scelta</string>
+    <string name="prefs_choose">Scegli</string>
+    <plurals name="measures_count">
+        <item quantity="one">Statistiche di %d brano</item>
+        <item quantity="other">Statistiche di %d brani</item>
+    </plurals>
+    <string name="measures_space">%1$s sul telefono</string>
 </resources>

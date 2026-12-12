@@ -95,16 +95,28 @@ class MeasuredTest {
                 row("s3:host/bucket", "loose.flac") to empty,
                 row("webdav:demo@https://cloud.example.com/", "Mixes/Track 9.wav") to track,
             ),
+            "Phone",
         )
         assertEquals(
             listOf(
                 "\ufeffsource,folder,file,duration_s,true_peak_dbtp,rms_dbfs,lufs_m_max,lufs_s_max,lufs_i,lra_lu,offset_to_-14_lufs_db",
-                "\"s3:host/bucket\",\"\",\"loose.flac\",4.0,-inf,-inf,-inf,-inf,-inf,0.0,",
-                "\"webdav:demo@https://cloud.example.com/\",\"Mixes\",\"Track 9.wav\",219.0,-0.3,-14.6,-8.0,-9.6,-12.0,6.9,-2.0",
-                "\"webdav:demo@https://cloud.example.com/\",\"Mixes\",\"Track 10.wav\",0.2,-3.0,-20.0,,,,,",
+                "\"S3 · host/bucket\",\"\",\"loose.flac\",4.0,-inf,-inf,-inf,-inf,-inf,0.0,",
+                "\"WebDAV · cloud.example.com\",\"Mixes\",\"Track 9.wav\",219.0,-0.3,-14.6,-8.0,-9.6,-12.0,6.9,-2.0",
+                "\"WebDAV · cloud.example.com\",\"Mixes\",\"Track 10.wav\",0.2,-3.0,-20.0,,,,,",
                 "",
             ),
             csv.split("\r\n"),
         )
+    }
+
+    /** The source of each row, as a person reads it. */
+    @Test
+    fun sourceNames() {
+        val tree = "phone:content://com.android.externalstorage.documents/tree/primary%3AMusic%2FMixes%20%2B%20Masters"
+        assertEquals("Telefono · Music/Mixes + Masters", StatsCsv.sourceName(tree, "Telefono"))
+        assertEquals("Phone", StatsCsv.sourceName("phone:content://com.android.externalstorage.documents/tree/primary%3A", "Phone"))
+        assertEquals("WebDAV · cloud.example.com", StatsCsv.sourceName("webdav:me@home@https://cloud.example.com:8443/dav/", "Phone"))
+        assertEquals("S3 · s3.example.com/music", StatsCsv.sourceName("s3:s3.example.com/music", "Phone"))
+        assertEquals("other", StatsCsv.sourceName("other", "Phone"))
     }
 }

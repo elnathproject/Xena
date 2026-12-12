@@ -32,8 +32,13 @@
         <activity
             android:name=".ui.SettingsActivity"
             android:exported="false"
-            android:label="@string/settings"
+            android:label="@string/server_connection"
             android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".ui.PreferencesActivity"
+            android:exported="false"
+            android:label="@string/settings" />
 
         <!-- Turning the phone redraws the graphs and does not start the measurement over. -->
         <activity

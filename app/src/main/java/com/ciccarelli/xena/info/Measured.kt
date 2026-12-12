@@ -91,15 +91,36 @@ object StatsCsv {
         (listOf(HEADER) + rows.map { (name, m) -> line(name, m) }).joinToString("", prefix = "\ufeff") { it.joinToString(",", postfix = "\r\n") }
 
     /**
-     * Everything saved, from every source: one row per track, with the source (SourceConfig.id),
-     * the folder and the name of the file before the values, ordered by source and path.
+     * Everything saved, from every source: one row per track, with the source ([sourceName]), the
+     * folder and the name of the file before the values, ordered by source and path.
      */
-    fun all(rows: List<Pair<MeasureRow, Measured>>): String {
-        val sorted = rows.sortedWith(compareBy<Pair<MeasureRow, Measured>> { it.first.source }.thenBy(NaturalOrder) { it.first.key })
+    fun all(rows: List<Pair<MeasureRow, Measured>>, phone: String): String {
+        val sorted = rows.map { (r, m) -> r.copy(source = sourceName(r.source, phone)) to m }
+            .sortedWith(compareBy<Pair<MeasureRow, Measured>> { it.first.source }.thenBy(NaturalOrder) { it.first.key })
         val header = listOf("source", "folder") + HEADER
         return (listOf(header) + sorted.map { (r, m) ->
             listOf(text(r.source), text(r.key.substringBeforeLast('/', ""))) + line(r.key.substringAfterLast('/'), m)
         }).joinToString("", prefix = "\ufeff") { it.joinToString(",", postfix = "\r\n") }
+    }
+
+    /**
+     * The source as a person reads it: «Phone · Music» (with the name of the Phone view, [phone]),
+     * «WebDAV · cloud.example.com», «S3 · host/bucket». Anything else is left as it is.
+     */
+    fun sourceName(id: String, phone: String): String = when {
+        id.startsWith("phone:") -> {
+            val tree = id.removePrefix("phone:").substringAfter("/tree/", "")
+            val doc = runCatching { java.net.URLDecoder.decode(tree.replace("+", "%2B"), "UTF-8") }.getOrDefault(tree)
+            val folder = doc.substringAfter(':', doc).trim('/')
+            if (folder.isEmpty()) phone else "$phone · $folder"
+        }
+        id.startsWith("webdav:") -> {
+            val url = id.removePrefix("webdav:").let { u -> u.indexOf("@http").let { if (it >= 0) u.substring(it + 1) else u } }
+            val host = runCatching { java.net.URI(url).host }.getOrNull()
+            "WebDAV · " + (host ?: url)
+        }
+        id.startsWith("s3:") -> "S3 · " + id.removePrefix("s3:")
+        else -> id
     }
 
     private fun text(v: String) = "\"" + v.replace("\"", "\"\"") + "\""

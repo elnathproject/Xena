@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings: three sections, each with an orange heading, a value, a note and its buttons, divided by lines. -->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingHorizontal="16dp"
+        android:paddingBottom="24dp">
+
+        <TextView style="@style/XenaSection" android:text="@string/prefs_local_title" />
+        <TextView android:id="@+id/local_value" style="@style/XenaSectionValue" />
+        <TextView style="@style/XenaSectionNote" android:text="@string/prefs_local_note" />
+        <Button
+            android:id="@+id/local_change"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="end"
+            android:layout_marginTop="12dp"
+            android:text="@string/change" />
+
+        <View style="@style/XenaDivider" />
+
+        <TextView style="@style/XenaSection" android:text="@string/prefs_downloads_title" />
+        <TextView android:id="@+id/downloads_value" style="@style/XenaSectionValue" />
+        <TextView style="@style/XenaSectionNote" android:text="@string/prefs_downloads_note" />
+        <Button
+            android:id="@+id/downloads_change"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="end"
+            android:layout_marginTop="12dp"
+            android:text="@string/change" />
+
+        <View style="@style/XenaDivider" />
+
+        <TextView style="@style/XenaSection" android:text="@string/measures_title" />
+        <TextView android:id="@+id/measures_count" style="@style/XenaSectionValue" />
+        <TextView
+            android:id="@+id/measures_space"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:textColor="@color/xena_text"
+            android:textSize="14sp" />
+        <TextView style="@style/XenaSectionNote" android:text="@string/measures_note" />
+        <Button
+            android:id="@+id/export_measures"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:text="@string/measures_export" />
+        <Button
+            android:id="@+id/clear_measures"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="@string/measures_clear" />
+    </LinearLayout>
+</ScrollView>

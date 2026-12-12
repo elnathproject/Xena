@@ -44,7 +44,7 @@ Press and hold a track → **Info** → **Calculate statistics**. Xena reads the
 
 **A whole album at once.** The statistics of a folder put its tracks side by side, so you see at a glance whether they belong together. **Export CSV** saves all the values.
 
-**Export the mix again and Xena notices.** Results are kept on the phone; when the date or the size of a file changes, its old values are no longer used. In the settings you see how many tracks are measured and how much space they take, you can export all of them, from every server, in one CSV file for your spreadsheet, and clear them.
+**Export the mix again and Xena notices.** Results are kept on the phone; when the date or the size of a file changes, its old values are no longer used. In the settings you see how many tracks are measured and how much space they take, you can export all of them, from the servers and the phone, in one CSV file for your spreadsheet, and clear them.
 
 **Numbers you can trust.** The measurements follow ITU-R BS.1770-4 and EBU R128 (Tech 3341 and 3342). They are checked with test signals built as those documents describe, and against ffmpeg on files of eight formats, with differences of no more than 0.1.
 

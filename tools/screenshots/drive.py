@@ -198,11 +198,13 @@ def main():
     find(text="✓", timeout=60)
     shot(out, "6-downloaded-mark.png")
 
-    # ⋮ → Downloads folder shows where they go
+    # ⋮ → Settings shows where they go, in its own section
     tap(rid="menu")
-    tap(text="Downloads folder", exact=True)
-    find(text="Music/Xena")
-    tap(text="Close", exact=True)
+    tap(text="Settings", exact=True)
+    find(text="Downloads folder")
+    if node_text("downloads_value") != "Music/Xena":
+        raise SystemExit(f"the downloads folder is not shown: {node_text('downloads_value')!r}")
+    sh("input keyevent KEYCODE_BACK")
 
     # the Phone view has its own folder: chosen now, Music again, so the download shows there
     tap(text="Phone", exact=True)
@@ -882,7 +884,7 @@ def personal_cert(out):
     sh("input keyevent KEYCODE_MEDIA_PAUSE")
     time.sleep(2)
     tap(rid="menu")
-    tap(text="Settings", exact=True)
+    tap(text="Server connection", exact=True)
     type_into("dav_url", PI, clear=True)
     hide_keyboard()
     tap(rid="test", scroll=True)
@@ -933,11 +935,15 @@ def measures(out):
     time.sleep(1)
     tap(rid="menu")
     tap(text="Settings", exact=True)
+    find(text="Local music")
+    time.sleep(1)
+    print("local music:", node_text("local_value"), "| downloads:", node_text("downloads_value"))
+    shot(out, "18-settings.png")
     find(rid="clear_measures", scroll=True)
     time.sleep(1)
-    before = node_text("measures_usage")
+    before = f"{node_text('measures_count')} · {node_text('measures_space')}"
     print("saved measurements:", before)
-    m = re.match(r"Statistics of (\d+) tracks? · (.+) on the phone", before or "")
+    m = re.match(r"Statistics of (\d+) tracks? · (.+) on the phone", before)
     if not m or int(m[1]) < 5:
         raise SystemExit(f"the saved statistics are not counted: {before!r}")
     shot(out, "18-measures.png")
@@ -956,14 +962,14 @@ def measures(out):
         lines = f.read().split("\r\n")
     print("all the statistics:", len(lines) - 2, "rows;", lines[0], "|", next((l for l in lines if "Glass Garden" in l), None))
     if not lines[0].startswith("source,folder,file,duration_s,") or len(lines) - 2 != int(m[1]) \
-            or not any('"03 - Glass Garden.flac",219.0,' in l for l in lines):
+            or not any(l.startswith('"WebDAV · cloud.example.com","Elm Quartet - Masters","03 - Glass Garden.flac",219.0,') for l in lines):
         raise SystemExit("the CSV of all the statistics is not right")
 
     find(rid="clear_measures", scroll=True)
     tap(rid="clear_measures")
     tap(text="Clear", exact=True)
     find(text="Statistics of 0 tracks")
-    after = node_text("measures_usage")
+    after = f"{node_text('measures_count')} · {node_text('measures_space')}"
     print("after clearing:", after)
     size = re.search(r"· ([\d.]+) (B|kB|MB) on the phone", after or "")
     if not size or float(size[1]) * {"B": 1e-3, "kB": 1, "MB": 1000}[size[2]] > 40:

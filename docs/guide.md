@@ -11,10 +11,10 @@
 
 ## Connecting to your music
 
-On the first start Xena asks where the music is. At the top of the screen there are always two places: **Server** (an S3 bucket or a WebDAV server) and **Phone** (a folder of the phone or of the SD card, chosen with the system picker). Xena remembers the last view, and the last folder of each.
+On the first start Xena asks where the music is. At the top of the screen there are always two places: **Server** (an S3 bucket or a WebDAV server) and **Phone** (a folder of the phone or of the SD card, chosen with the system picker). Xena remembers the last view, and the last folder of each. The server is set in ⋮ → **Server connection**; the folder of the phone, the downloads folder and the saved measurements are in ⋮ → **Settings**.
 
 <p>
-  <img src="screenshots/3-settings.png" width="220" alt="Settings of a WebDAV source">
+  <img src="screenshots/3-settings.png" width="220" alt="Server connection of a WebDAV source">
   <img src="screenshots/1-library.png" width="220" alt="The album folders at the top of a WebDAV source">
 </p>
 
@@ -43,7 +43,7 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 730 \
 ```
 
 1. Give `server.crt` and `server.key` to the server, for example `rclone serve webdav --cert server.crt --key server.key …`.
-2. In the settings of Xena turn on **Trust a personal certificate for this server**.
+2. In ⋮ → **Server connection** turn on **Trust a personal certificate for this server**.
 3. Import `server.crt` (a `.crt`, `.pem` or `.der` file; it holds no secret, unlike `server.key`), or press **Test the connection** and compare the fingerprint shown with the one of the file: `openssl x509 -in server.crt -noout -fingerprint -sha256`.
 4. Press **Save**.
 
@@ -75,7 +75,7 @@ Press and hold a track or a folder of the server → **Download** (a folder incl
 - At the first download Xena says where they will go and asks to confirm it or to choose another folder.
 - The progress is in a notification, which can cancel it. The download goes on with Xena closed.
 - Downloaded tracks are marked ✓ and always play from the phone, also in the Server view. Press and hold again to remove a download.
-- ⋮ → **Phone folder** and **Downloads folder** show the folder in use and change it. They are independent, and tracks already downloaded stay where they are.
+- ⋮ → **Settings** shows the folder of the Phone view (**Local music**) and the **Downloads folder**, and changes them. They are independent, and tracks already downloaded stay where they are.
 
 ## Track info and statistics
 
@@ -97,7 +97,7 @@ Press and hold a track → **Info** shows the file name, format, average bitrate
 
 **A whole folder.** ⋮ → **Statistics of this folder**, or press and hold a folder → **Statistics of the folder**. The tracks are in a table, with the range of their LUFS-I and the highest true peak. **Calculate** measures the missing ones. Only the tracks directly in the folder are listed, not those of its subfolders. The calculation goes on while the table is open, one track at a time, and can be stopped and resumed. A tap on a track opens its info. The CSV file has all the values (duration, true peak, RMS, LUFS-M, LUFS-S, LUFS-I, LRA, distance from −14 LUFS), with commas and decimal points. In LibreOffice Calc or Excel set to Italian or another language with the decimal comma, choose the comma as the separator and English (USA) as the language of the columns when importing, so that the values are read as numbers.
 
-**Saved results.** Every result stays on the phone, so a track is read only once. If the size or the date of the file changes, for example after exporting a new version of a mix under the same name, Xena measures it again. At the bottom of the settings, **Saved measurements** says how many tracks have statistics and how much space they take (about 1 MB for a thousand tracks); **Export statistics** writes all of them in one CSV file, from every server, with the source, the folder and the file name before the same columns as the table of a folder. **Clear statistics** forgets them, together with the durations already read, and leaves servers and settings as they are.
+**Saved results.** Every result stays on the phone, so a track is read only once. If the size or the date of the file changes, for example after exporting a new version of a mix under the same name, Xena measures it again. In ⋮ → **Settings**, **Saved measurements** says how many tracks have statistics and how much space they take (about 1 MB for a thousand tracks); **Export statistics** writes all of them in one CSV file, from the servers and the phone, with the source (for example `WebDAV · cloud.example.com` or `Phone · Music`), the folder and the file name before the same columns as the table of a folder. **Clear statistics** forgets them, together with the durations already read, and leaves servers and settings as they are.
 
 The measurements follow ITU-R BS.1770-4, EBU Tech 3341 and EBU Tech 3342, and describe the file as it is, without the headphone correction. Lossy files are measured after decoding. Playback goes on while they are computed. For a track of the server that has not been downloaded, Xena has to read the whole file from the network. Closing the popup stops the calculation.
 

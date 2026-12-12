@@ -14,7 +14,7 @@
     <string name="play_pause">Play or pause</string>
     <string name="seek">Position in the track</string>
     <string name="up">Parent folder</string>
-    <string name="no_settings">Enter the access details from the ⋮ menu → Settings.</string>
+    <string name="no_settings">Enter the access details from the ⋮ menu → Server connection.</string>
     <string name="loading">Loading…</string>
     <string name="no_tracks">No tracks in this folder.</string>
     <string name="empty_folder">Empty folder.</string>
@@ -58,7 +58,7 @@
     <string name="keys_note">The credentials stay only on this phone, encrypted. Read-only credentials, limited to the music folder, are best.</string>
     <string name="test">Test the connection</string>
     <string name="save">Save</string>
-    <string name="saved">Settings saved.</string>
+    <string name="saved">Connection saved.</string>
     <string name="cert_switch">Trust a personal certificate for this server</string>
     <string name="cert_explain">For a server of your own with a certificate you made yourself, for example a Raspberry Pi at home. Xena accepts only that certificate, and only for this server: every other connection is checked as usual.</string>
     <string name="cert_none">No certificate saved yet. Import it from a file, or press Test the connection to see the one of the server.</string>
@@ -122,8 +122,8 @@
     <string name="err_unreachable">Server unreachable: %1$s. Check the address and the connection.</string>
     <string name="err_timeout">The server %1$s does not answer (timed out).</string>
     <string name="err_tls">Secure connection with %1$s failed.</string>
-    <string name="err_cert_not_saved">%1$s uses a certificate the phone does not recognise, and no personal certificate is saved for it. In the settings, press Test the connection to see it and trust it.</string>
-    <string name="err_cert_changed">The certificate of %1$s has changed and is not trusted. New SHA-256 fingerprint: %2$s. To accept it, press Test the connection in the settings and confirm.</string>
+    <string name="err_cert_not_saved">%1$s uses a certificate the phone does not recognise, and no personal certificate is saved for it. In ⋮ → Server connection, press Test the connection to see it and trust it.</string>
+    <string name="err_cert_changed">The certificate of %1$s has changed and is not trusted. New SHA-256 fingerprint: %2$s. To accept it, press Test the connection in ⋮ → Server connection and confirm.</string>
     <string name="err_cert_expired">The saved certificate of %1$s expired on %2$s. Renew it on the server, then trust the new one with Test the connection.</string>
     <string name="err_cert_not_yet_valid">The saved certificate of %1$s is valid only from %2$s: check the date of the phone.</string>
     <string name="err_network">Network error (%1$s).</string>
@@ -179,7 +179,7 @@
     <string name="start_remote">On a server (S3 or WebDAV)</string>
     <string name="start_phone">In a folder of this phone</string>
     <string name="choose_folder">Choose the folder</string>
-    <string name="phone_none">No folder of the phone chosen yet: tap Phone again, or ⋮ menu → Phone folder.</string>
+    <string name="phone_none">No folder of the phone chosen yet: tap Phone again, or ⋮ menu → Settings.</string>
     <string name="err_local_access">The folder of the phone can no longer be read: choose it again from the ⋮ menu.</string>
     <string name="err_local_not_found">Not found on the phone: refresh the folder.</string>
 
@@ -215,12 +215,6 @@
     <string name="repeat_one">Repeat this track</string>
 
     <!-- Folders of the phone and of the downloads -->
-    <string name="menu_phone_folder">Phone folder</string>
-    <string name="menu_downloads_folder">Downloads folder</string>
-    <string name="folder_phone_current">The Phone view shows the folder «%1$s» and its subfolders.</string>
-    <string name="folder_phone_none">No folder of the phone chosen yet.</string>
-    <string name="folder_downloads_current">Downloads go into «%1$s».\n\nIf you change the folder, the tracks already downloaded stay where they are: Xena marks and plays from the phone only those in the folder in use.</string>
-    <string name="folder_downloads_none">No downloads folder chosen yet: Xena asks for it at the first download.</string>
     <string name="change">Change</string>
     <string name="close">Close</string>
     <string name="dl_confirm">Downloads will go into «%1$s».</string>
@@ -383,13 +377,21 @@ AndroidX Media3 (ExoPlayer), Core, Activity and RecyclerView; OkHttp; Material D
     <string name="curve_hint">LUFS-S. Dashed: LUFS-I. Red: the highest true peak. Tap the graph to play from there.</string>
     <string name="curve_missing">Calculate again to see it: the saved results do not include it.</string>
     <string name="measures_title">Saved measurements</string>
-    <plurals name="measures_usage">
-        <item quantity="one">Statistics of %1$d track · %2$s on the phone</item>
-        <item quantity="other">Statistics of %1$d tracks · %2$s on the phone</item>
-    </plurals>
-    <string name="measures_note">Statistics and durations already read are kept, so a track is read only once. Clearing them leaves servers and settings as they are.</string>
+    <string name="measures_note">Statistics and durations of every source, servers and phone, so a track is read only once. Clearing them leaves servers and settings as they are.</string>
     <string name="measures_clear">Clear statistics</string>
     <string name="measures_clear_ask">Clear the saved statistics and durations? They will be measured again when you ask for them.</string>
     <string name="measures_clear_ok">Clear</string>
     <string name="measures_export">Export statistics</string>
+    <string name="server_connection">Server connection</string>
+    <string name="prefs_local_title">Local music</string>
+    <string name="prefs_local_note">When you tap Phone, Xena shows this folder and its subfolders.</string>
+    <string name="prefs_downloads_title">Downloads folder</string>
+    <string name="prefs_downloads_note">Where Xena keeps the tracks and folders you download from the server, to listen without the network. If you change it, the tracks already downloaded stay where they are.</string>
+    <string name="prefs_no_folder">No folder chosen</string>
+    <string name="prefs_choose">Choose</string>
+    <plurals name="measures_count">
+        <item quantity="one">Statistics of %d track</item>
+        <item quantity="other">Statistics of %d tracks</item>
+    </plurals>
+    <string name="measures_space">%1$s on the phone</string>
 </resources>

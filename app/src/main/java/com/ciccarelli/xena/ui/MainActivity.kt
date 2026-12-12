@@ -384,6 +384,8 @@ class MainActivity : ComponentActivity() {
             load()
         } else if (content.folders.isEmpty() && content.tracks.isEmpty()) {
             load()
+        } else {
+            refreshLocal() // the downloads folder may have changed in the settings
         }
         connectController()
         main.post(tick)
@@ -437,10 +439,9 @@ class MainActivity : ComponentActivity() {
                     R.id.action_download_folder ->
                         download(content.tracks.map { t -> t.key } + content.folders.map { f -> f.prefix })
                     R.id.action_folder_stats -> folderStats(titleView.text.toString(), content.tracks)
-                    R.id.action_phone_folder -> folderDialog(Folder.PHONE)
-                    R.id.action_downloads_folder -> folderDialog(Folder.DOWNLOADS)
                     R.id.action_eq -> EqDialog(this@MainActivity).show()
-                    R.id.action_settings -> startActivity(Intent(this@MainActivity, SettingsActivity::class.java))
+                    R.id.action_server -> startActivity(Intent(this@MainActivity, SettingsActivity::class.java))
+                    R.id.action_settings -> startActivity(Intent(this@MainActivity, PreferencesActivity::class.java))
                     R.id.action_about -> about()
                 }
                 true
@@ -671,26 +672,6 @@ class MainActivity : ComponentActivity() {
     private fun downloadsPath() = (Downloads.label(this) ?: "…") + "/" + LocalPaths.FOLDER
 
     /** ⋮ → Phone folder or Downloads folder: the folder in use, and a button to change it. */
-    private fun folderDialog(folder: Folder) {
-        val message = when (folder) {
-            Folder.PHONE -> Folder.PHONE.label(this)?.let { getString(R.string.folder_phone_current, it) }
-                ?: getString(R.string.folder_phone_none)
-            Folder.DOWNLOADS -> if (Downloads.tree(this) != null) {
-                getString(R.string.folder_downloads_current, downloadsPath())
-            } else {
-                getString(R.string.folder_downloads_none)
-            }
-        }
-        AlertDialog.Builder(this)
-            .setTitle(if (folder == Folder.PHONE) R.string.menu_phone_folder else R.string.menu_downloads_folder)
-            .setMessage(message)
-            .setNegativeButton(R.string.close, null)
-            .setPositiveButton(R.string.change) { _, _ ->
-                if (folder == Folder.PHONE) choosePhoneFolder() else chooseDownloadsFolder()
-            }
-            .show()
-    }
-
     /** The last folder opened in a view, if it is still inside its starting folder. */
     private fun lastPrefix(cfg: SourceConfig): String {
         val saved = uiPrefs.getString("last:${cfg.id}", null)
