@@ -21,7 +21,9 @@ public class WavpackContext
     public String error_message = "";
     public boolean error;
 
-    java.io.DataInputStream infile;
+    java.io.DataInputStream infile;	// Xena: the block being decoded, read whole (see WavPackUtils.read_block)
+    java.io.DataInputStream file;	// Xena: the file, where the headers are read
+    byte[] block;	// Xena: the bytes of the block after its header
     long total_samples, crc_errors, first_flags;		// was uint32_t in C
     int open_flags, norm_offset;
     int reduced_channels = 0;

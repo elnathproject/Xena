@@ -58,6 +58,7 @@ public class Defines
     static final short ID_WV_BITSTREAM     =    0xa;
     static final short ID_WVC_BITSTREAM    =    0xb;
     static final short ID_WVX_BITSTREAM    =    0xc;
+    static final short ID_WVX_NEW_BITSTREAM =   0x2c;    // Xena: WavPack 5, ID_OPTIONAL_DATA | ID_WVX_BITSTREAM
     static final short ID_CHANNEL_INFO     =    0xd;
 
     static int JOINT_STEREO  =  0x10;    // joint stereo

@@ -254,7 +254,8 @@ def node_text(rid):
 
 
 def formats(out):
-    """AIFF and WavPack, read by Xena's own extractors: each track must play and its time advance."""
+    """AIFF and WavPack, read by Xena's own extractors: each track must play and its time advance;
+    the WavPack float and 32-bit files must reach the output as such, on the floating point path."""
     lib = os.path.join(os.environ["RUNNER_TEMP"], "shots", "lib", "Formats")
     os.makedirs(lib, exist_ok=True)
     tracks = [
@@ -264,7 +265,9 @@ def formats(out):
         ("4 - AIFF-C sowt.aifc", ["-c:a", "pcm_s16le"]),
         ("5 - WavPack 16 bit.wv", ["-c:a", "wavpack", "-sample_fmt", "s16p"]),
         ("6 - WavPack float.wv", ["-c:a", "wavpack", "-sample_fmt", "fltp"]),
+        ("7 - WavPack 32 bit.wv", ["-c:a", "wavpack", "-sample_fmt", "s32p"]),
     ]
+    encodings = {"6 - WavPack float.wv": 4, "7 - WavPack 32 bit.wv": 22}  # C.ENCODING_PCM_FLOAT, _32BIT
     for name, codec in tracks:
         fmt = ["-f", "aiff"] if ".aif" in name else []
         subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine=f=330:d=30",
@@ -282,6 +285,10 @@ def formats(out):
         if not title or title not in name or not position or position < "0:05":
             shot(out, f"9-format-fail-{i + 1}.png")
             raise SystemExit(f"{name} does not play")
+        paths = re.findall(r"path (.*)", adb("logcat", "-d", "-s", "XenaLevel:*", check=False))
+        print(f"{name}: output path {paths[-1] if paths else None}")
+        if name in encodings and (not paths or not paths[-1].startswith(f"float from encoding {encodings[name]},")):
+            raise SystemExit(f"{name} does not reach the output at its own resolution")
         shot(out, f"9-format-{i + 1}.png")
         sh("input keyevent KEYCODE_MEDIA_NEXT")
         sh("input keyevent KEYCODE_MEDIA_PLAY")

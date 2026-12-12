@@ -44,6 +44,7 @@ public class WavPackUtils
         WavpackStream wps = wpc.stream;
 
         wpc.infile = infile;
+        wpc.file = infile;
         wpc.total_samples = -1;
         wpc.norm_offset = 0;
         wpc.open_flags = 0;
@@ -54,7 +55,7 @@ public class WavPackUtils
         while (wps.wphdr.block_samples == 0)
         {
 
-            wps.wphdr = read_next_header(wpc.infile, wps.wphdr);
+            wps.wphdr = read_block(wpc, read_next_header(wpc.file, wps.wphdr));
 
             if (wps.wphdr.status == 1)
             {
@@ -198,7 +199,7 @@ public class WavPackUtils
                 + wps.wphdr.block_samples)
             {
 
-                wps.wphdr = read_next_header(wpc.infile, wps.wphdr);
+                wps.wphdr = read_block(wpc, read_next_header(wpc.file, wps.wphdr));
 
                 if (wps.wphdr.status == 1)
                     break;
@@ -430,6 +431,54 @@ public class WavPackUtils
     // Read from current file position until a valid 32-byte WavPack 4.0 header is
     // found and read into the specified pointer. If no WavPack header is found within 1 meg,
     // then an error is returned. No additional bytes are read past the header. 
+
+    // Xena: the whole block after its header is read into memory, and the decoder reads it from there.
+    // The extra bitstream (ID_WVX_BITSTREAM) comes after the main one, which the decoder reads as a
+    // stream: only with the whole block can it be found before the samples are decoded.
+
+    static WavpackHeader read_block(WavpackContext wpc, WavpackHeader wphdr)
+    {
+        wpc.block = null;
+
+        if (wphdr.status != 0)
+            return wphdr;
+
+        long length = wphdr.ckSize - 24;
+
+        if (length < 0 || length > 0x2000000)
+        {
+            wphdr.status = 1;
+            return wphdr;
+        }
+
+        byte[] body = new byte[(int) length];
+
+        try
+        {
+            wpc.file.readFully(body);
+        }
+        catch (Exception e)
+        {
+            wphdr.status = 1;
+            return wphdr;
+        }
+
+        wpc.block = body;
+        wpc.infile = new java.io.DataInputStream(new java.io.ByteArrayInputStream(body));
+        return wphdr;
+    }
+
+    /** Xena: true when the samples are 32-bit IEEE floats (their bits in the int buffer). */
+    public static boolean WavpackIsFloat(WavpackContext wpc)
+    {
+        return (wpc.config.flags & Defines.CONFIG_FLOAT_DATA) != 0;
+    }
+
+    /** Xena: the exponent of full scale of the float samples (127: ±1.0 is full scale). */
+    public static int WavpackGetFloatNormExp(WavpackContext wpc)
+    {
+        return wpc.config.float_norm_exp;
+    }
 
     static WavpackHeader read_next_header(java.io.DataInputStream infile, WavpackHeader wphdr)
     {

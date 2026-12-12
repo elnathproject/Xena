@@ -51,7 +51,7 @@ Xena trusts that single certificate for that single server. A certificate author
 
 ## Browsing and playing
 
-- **Formats:** mp3, FLAC, Ogg (Vorbis, Opus), m4a and AAC, WAV, AIFF and AIFF-C (`.aif`, `.aiff`, `.aifc`: 8 to 32 bits, little-endian `sowt`, float) and WavPack (`.wv`, lossless and lossy; float files are played at 24 bits, multichannel files as their first two channels). Other files, hidden files and macOS `._*` files are not listed.
+- **Formats:** mp3, FLAC, Ogg (Vorbis, Opus), m4a and AAC, WAV, AIFF and AIFF-C (`.aif`, `.aiff`, `.aifc`: 8 to 32 bits, little-endian `sowt`, float) and WavPack (`.wv`, lossless and lossy, up to 32 bits and 32-bit float, multichannel files as their first two channels). Other files, hidden files and macOS `._*` files are not listed.
 - **Folders:** tap a folder to open it; go up with «Parent folder», the back button or the names at the top. Names are sorted naturally (`2 - …` before `10 - …`). Next to each track are its format and its duration.
 - **Search:** the magnifier searches the folder on screen and all its subfolders while you type, so from the top of the server it searches the whole library. Every word must appear, in any order; case and accents do not matter. Folders are found by their name and tracks by their title, with the folder they are in written below. Tap a track found in a subfolder to open its album and play it from there. The first search in a folder reads its subfolders: on S3 it takes a moment, on WebDAV and in the phone folder one folder after the other, and the results grow while it reads. What it read is kept for ten minutes while Xena is open.
 - **Playing:** the round button plays the whole folder in order; a tap on a track starts from it and carries on with the following ones.

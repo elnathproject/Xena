@@ -33,6 +33,7 @@ class UnpackUtils
         wps.mute_error = 0;
         wps.crc = 0xffffffff;
         wps.wvbits.sr = 0;
+        wps.float_min_shifted_zeros = wps.float_max_shifted_ones = wps.int32_max_width = 0;
 
         while ((MetadataUtils.read_metadata_buff(wpc, wpmd)) == Defines.TRUE)
         {
@@ -55,7 +56,10 @@ class UnpackUtils
         }
 
 
-        if (wps.wphdr.block_samples != 0)
+        // Xena: the extra bitstream, after the metadata that tells how to read it
+        wps.wvx = wps.wphdr.block_samples != 0 ? ExtraBits.find(wpc.block, wps) : null;
+
+        if (wps.wphdr.block_samples != 0 && wps.wvx == null)
         {
             if ((wps.wphdr.flags & Defines.INT32_DATA) != 0 && wps.int32_sent_bits != 0)
                 wpc.lossy_blocks = 1;
@@ -324,13 +328,13 @@ class UnpackUtils
         if (bytecnt != 4)
             return Defines.FALSE; // should also return 0
 
-        wps.int32_sent_bits = byteptr[counter];
+        wps.int32_sent_bits = (short) (byteptr[counter] & 0xff);
         counter++;
-        wps.int32_zeros = byteptr[counter];
+        wps.int32_zeros = (short) (byteptr[counter] & 0xff);
         counter++;
-        wps.int32_ones = byteptr[counter];
+        wps.int32_ones = (short) (byteptr[counter] & 0xff);
         counter++;
-        wps.int32_dups = byteptr[counter];
+        wps.int32_dups = (short) (byteptr[counter] & 0xff);
 
         return Defines.TRUE;
     }
@@ -1963,69 +1967,105 @@ class UnpackUtils
     // it is clipped and shifted in a single operation. Otherwise, if it's
     // lossless then the last step is to apply the final shift (if any).
 
+    // Xena: ported again from fixup_samples() of WavPack 5 by David Bryant (unpack.c, BSD license),
+    // with the extra bitstream: float data returns from float_values() as the bits of IEEE floats,
+    // integer data wider than 24 bits gets its low bits from the extra bitstream; the count of the
+    // samples is that of MONO_DATA (false stereo blocks carry one channel).
+
     static void fixup_samples(WavpackStream wps, int [] buffer, long sample_count, int bufferStartPos)
     {
         long flags = wps.wphdr.flags;
+        boolean mono = (flags & (Defines.MONO_FLAG | Defines.FALSE_STEREO)) != 0;
+        boolean lossy_flag = (flags & Defines.HYBRID_FLAG) != 0;	// no correction files here
         int shift = (int) ((flags & Defines.SHIFT_MASK) >> Defines.SHIFT_LSB);
+        long count = mono ? sample_count : sample_count * 2;
 
-        if ((flags & Defines.FLOAT_DATA) > 0)
+        if ((flags & Defines.FLOAT_DATA) != 0)
         {
-            long sc = 0;
-
-            if ((flags & Defines.MONO_FLAG) > 0)
-            {
-                sc = sample_count;
-            }
-            else
-            {
-                sc = sample_count * 2;
-            }
-
-            FloatUtils.float_values(wps, buffer, sc, bufferStartPos);
+            FloatUtils.float_values(wps, buffer, count, bufferStartPos);
+            return;
         }
 
-        if ((flags & Defines.INT32_DATA) > 0)
+        if ((flags & Defines.INT32_DATA) != 0)
         {
+            int sent_bits = wps.int32_sent_bits & 0x1f, zeros = wps.int32_zeros & 0x1f;
+            int ones = wps.int32_ones & 0x1f, dups = wps.int32_dups & 0x1f;
+            int mask = (int) ((1L << sent_bits) - 1);
+            int d = bufferStartPos;
+            ExtraBits wvx = wps.wvx;
 
-            int sent_bits = wps.int32_sent_bits, zeros = wps.int32_zeros;
-            int ones = wps.int32_ones, dups = wps.int32_dups;
-            int buffer_counter = bufferStartPos;
-
-            long count;
-
-            if ((flags & Defines.MONO_FLAG) > 0)
+            if (wvx != null)
             {
-                count = sample_count;
-            }
-            else
-            {
-                count = sample_count * 2;
-            }
+                int max_width = wps.int32_max_width;
 
-            if ((flags & Defines.HYBRID_FLAG) == 0 && sent_bits == 0 && (zeros + ones + dups) != 0)
-                while (count > 0)
+                for (long n = 0; n < count; n++, d++)
+                {
+                    if (sent_bits != 0)
+                    {
+                        if (max_width != 0)
+                        {
+                            int pvalue = buffer[d] < 0 ? ~buffer[d] : buffer[d];
+                            int width = (32 - Integer.numberOfLeadingZeros(pvalue)) + sent_bits;
+                            int bits_to_read = sent_bits;
+
+                            if (width <= max_width || (bits_to_read -= width - max_width) > 0)
+                            {
+                                int data = (int) wvx.getbits(bits_to_read) & (int) ((1L << bits_to_read) - 1);
+                                buffer[d] = ((buffer[d] << bits_to_read) | data) << (sent_bits - bits_to_read);
+                            }
+                            else
+                                buffer[d] = buffer[d] << sent_bits;
+                        }
+                        else
+                        {
+                            int data = (int) wvx.getbits(sent_bits);
+                            buffer[d] = (buffer[d] << sent_bits) | (data & mask);
+                        }
+                    }
+
+                    if (zeros != 0)
+                        buffer[d] <<= zeros;
+                    else if (ones != 0)
+                        buffer[d] = ((buffer[d] + 1) << ones) - 1;
+                    else if (dups != 0)
+                        buffer[d] = ((buffer[d] + (buffer[d] & 1)) << dups) - (buffer[d] & 1);
+                }
+            }
+            else if (sent_bits == 0 && (zeros + ones + dups) != 0)
+            {
+                while (lossy_flag && (flags & Defines.BYTES_STORED) == 3 && shift < 8)
                 {
                     if (zeros != 0)
-                        buffer[buffer_counter] <<= zeros;
-
+                        zeros--;
                     else if (ones != 0)
-                        buffer[buffer_counter] = ((buffer[buffer_counter] + 1) << ones) - 1;
-
+                        ones--;
                     else if (dups != 0)
-                        buffer[buffer_counter] = ((buffer[buffer_counter] + (buffer[buffer_counter] & 1)) << dups)
-                            - (buffer[buffer_counter] & 1);
+                        dups--;
+                    else
+                        break;
 
-                    buffer_counter++;
-                    count--;
+                    shift++;
                 }
+
+                for (long n = 0; n < count; n++, d++)
+                {
+                    if (zeros != 0)
+                        buffer[d] <<= zeros;
+                    else if (ones != 0)
+                        buffer[d] = ((buffer[d] + 1) << ones) - 1;
+                    else if (dups != 0)
+                        buffer[d] = ((buffer[d] + (buffer[d] & 1)) << dups) - (buffer[d] & 1);
+                }
+            }
             else
                 shift += zeros + sent_bits + ones + dups;
         }
 
-        if ((flags & Defines.HYBRID_FLAG) > 0)
+        shift &= 0x1f;
+
+        if (lossy_flag)
         {
             int min_value, max_value, min_shifted, max_shifted;
-            int buffer_counter = bufferStartPos;
 
             switch ((int) (flags & (long) Defines.BYTES_STORED))
             {
@@ -2051,38 +2091,24 @@ class UnpackUtils
                     break;
             }
 
-            if ((flags & Defines.MONO_FLAG) == 0)
-                sample_count *= 2;
+            int d = bufferStartPos;
 
-            while (sample_count > 0)
+            for (long n = 0; n < count; n++, d++)
             {
-                if (buffer[buffer_counter] < min_value)
-                    buffer[buffer_counter] = min_shifted;
-
-                else if (buffer[buffer_counter] > max_value)
-                    buffer[buffer_counter] = max_shifted;
-
+                if (buffer[d] < min_value)
+                    buffer[d] = min_shifted;
+                else if (buffer[d] > max_value)
+                    buffer[d] = max_shifted;
                 else
-                    buffer[buffer_counter] <<= shift;
-
-                buffer_counter++;
-                sample_count--;
+                    buffer[d] <<= shift;
             }
         }
         else if (shift != 0)
         {
+            int d = bufferStartPos;
 
-            int buffer_counter = bufferStartPos;
-
-            if ((flags & Defines.MONO_FLAG) == 0)
-                sample_count *= 2;
-
-            while (sample_count > 0)
-            {
-                buffer[buffer_counter] = buffer[buffer_counter] << shift;
-                buffer_counter++;
-                sample_count--;
-            }
+            for (long n = 0; n < count; n++, d++)
+                buffer[d] <<= shift;
         }
     }
 

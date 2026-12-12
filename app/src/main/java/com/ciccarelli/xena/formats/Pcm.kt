@@ -130,6 +130,21 @@ object Pcm {
     /** Output bytes for WavPack samples of [bytesPerSample] bytes (the decoder gives ints). */
     fun wavPackOut(bytesPerSample: Int) = if (bytesPerSample <= 2) 2 else bytesPerSample
 
+    /**
+     * Decoded WavPack float samples (the bits of IEEE floats in ints) to little-endian 32-bit float
+     * PCM, multiplied by scale (a power of two, so exact) when the file's full scale is not ±1.0;
+     * returns the bytes written.
+     */
+    fun convertFloats(src: IntArray, count: Int, scale: Float, dst: ByteArray): Int {
+        var o = 0
+        for (i in 0 until count) {
+            val v = if (scale == 1f) src[i] else java.lang.Float.floatToRawIntBits(java.lang.Float.intBitsToFloat(src[i]) * scale)
+            dst[o] = v.toByte(); dst[o + 1] = (v shr 8).toByte(); dst[o + 2] = (v shr 16).toByte(); dst[o + 3] = (v shr 24).toByte()
+            o += 4
+        }
+        return o
+    }
+
     /** Decoded WavPack samples (ints) to little-endian PCM; returns the bytes written. */
     fun convertInts(src: IntArray, count: Int, bytesPerSample: Int, dst: ByteArray): Int {
         var o = 0

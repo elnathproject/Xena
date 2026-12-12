@@ -27,8 +27,9 @@ import java.io.InputStream
 /**
  * WavPack files (.wv, ExoPlayer does not read them), decoded with the Java WavPack decoder by
  * Peter McQuillan (BSD license, com/beatofthedrum/wvdecoder): lossless and lossy WavPack 4 and 5,
- * integer up to 32 bits (float as 24-bit), the first two channels of multichannel files. The decoded
- * samples are passed on as little-endian PCM.
+ * integer up to 32 bits and 32-bit float, the first two channels of multichannel files. The decoded
+ * samples are passed on as little-endian PCM at their own resolution: integer as 16, 24 or 32-bit,
+ * float as 32-bit float (the decoder was extended for this, see its README).
  *
  * Every WavPack block can be decoded on its own and carries the index of its first sample: a seek
  * jumps to the proportional byte position, the decoder resynchronises on the next block, and the
@@ -44,6 +45,8 @@ class WavPackExtractor : Extractor, SourceDepth {
     private var channels = 2
     private var bytesPerSample = 2
     private var sampleRate = 44100
+    private var float = false
+    private var floatScale = 1f
     override var sourceBits = 0
         private set
     override var sourceFloat = false
@@ -81,7 +84,11 @@ class WavPackExtractor : Extractor, SourceDepth {
             throw it
         }
         if (frames <= 0) return Extractor.RESULT_END_OF_INPUT
-        val written = Pcm.convertInts(ints, frames * channels, bytesPerSample, bytes)
+        val written = if (float) {
+            Pcm.convertFloats(ints, frames * channels, floatScale, bytes)
+        } else {
+            Pcm.convertInts(ints, frames * channels, bytesPerSample, bytes)
+        }
         track.sampleData(ParsableByteArray(bytes, written), written)
         track.sampleMetadata(first * C.MICROS_PER_SECOND / sampleRate, C.BUFFER_FLAG_KEY_FRAME, written, 0, null)
         return Extractor.RESULT_CONTINUE
@@ -101,9 +108,11 @@ class WavPackExtractor : Extractor, SourceDepth {
             channels = WavPackUtils.WavpackGetReducedChannels(wpc).coerceIn(1, 2)
             bytesPerSample = WavPackUtils.WavpackGetBytesPerSample(wpc).coerceIn(1, 4)
             sampleRate = WavPackUtils.WavpackGetSampleRate(wpc).toInt().coerceAtLeast(1)
+            float = WavPackUtils.WavpackIsFloat(wpc)
+            floatScale = Math.scalb(1f, (127 - WavPackUtils.WavpackGetFloatNormExp(wpc)).coerceIn(-100, 100))
             ints = IntArray(FRAMES * channels)
-            bytes = ByteArray(FRAMES * channels * Pcm.wavPackOut(bytesPerSample))
-            val encoding = when (Pcm.wavPackOut(bytesPerSample)) {
+            bytes = ByteArray(FRAMES * channels * (if (float) 4 else Pcm.wavPackOut(bytesPerSample)))
+            val encoding = if (float) C.ENCODING_PCM_FLOAT else when (Pcm.wavPackOut(bytesPerSample)) {
                 2 -> C.ENCODING_PCM_16BIT
                 3 -> C.ENCODING_PCM_24BIT
                 else -> C.ENCODING_PCM_32BIT

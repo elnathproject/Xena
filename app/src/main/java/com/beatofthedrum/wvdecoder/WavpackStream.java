@@ -24,6 +24,8 @@ class WavpackStream
 
     short int32_sent_bits, int32_zeros, int32_ones, int32_dups;		// was uchar in C
     short float_flags, float_shift, float_max_exp, float_norm_exp;	// was uchar in C
+    ExtraBits wvx;	// Xena: the extra bitstream of the block, null if it has none
+    int float_min_shifted_zeros, float_max_shifted_ones, int32_max_width;	// Xena: from the new extra bitstream
  
     decorr_pass dp1 = new decorr_pass();
     decorr_pass dp2 = new decorr_pass();
