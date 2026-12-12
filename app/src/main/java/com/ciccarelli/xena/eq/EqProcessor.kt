@@ -11,71 +11,57 @@ import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.util.UnstableApi
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import kotlin.math.pow
+import kotlin.math.abs
 
 /**
- * Applies the AutoEq correction to the decoded audio, between the decoder and the output.
+ * Applies the AutoEq correction to 16-bit audio, between the decoder and the output: MP3, AAC, Ogg and
+ * Opus, whose samples Media3 delivers in 16 bits. The lossless files take another path, in floating
+ * point, without this processor (playback/SoundTap).
  *
- * ExoPlayer delivers 16-bit PCM here (DefaultAudioSink converts every other integer format before
- * the custom processors), interleaved, little-endian. The processor is always active for that
- * format, so switching the correction on or off never needs a new audio configuration: without a
- * correction the samples pass through unchanged. The correction can change at any moment from the
- * main thread; the audio thread picks it up at the next buffer.
+ * The samples are interleaved, little-endian. The processor is always active for that format, so
+ * switching the correction on or off never needs a new audio configuration: without a correction the
+ * samples pass through unchanged. With it, the result goes back to 16 bits with a triangular dither
+ * of one step, which turns the rounding into a steady hiss 98 dB down instead of a distortion that
+ * follows the music; digital silence stays silent, so the gaps between tracks can still be seen.
  */
 @OptIn(UnstableApi::class)
 class EqProcessor : BaseAudioProcessor() {
-    @Volatile private var eq: AutoEq.Eq? = null
+    private val chain = EqChain()
 
     /** Set by the playback service from the saved choice; null turns the correction off. */
     fun setEq(value: AutoEq.Eq?) {
-        eq = value
+        chain.eq = value
     }
 
-    // Audio thread only: the design in use and the filter memory, per filter and channel.
-    private var designFor: AutoEq.Eq? = null
-    private var designRate = 0
-    private var gain = 1.0
-    private var coeffs: Array<AutoEq.Biquad> = emptyArray()
-    private var state = DoubleArray(0) // x1, x2, y1, y2 for each filter and channel
+    private var seed = 0x2545F4914F6CDD1DL
+
+    /** A number between 0 and 1 (xorshift: fast, and good enough for a dither). */
+    private fun random(): Double {
+        seed = seed xor (seed shl 13)
+        seed = seed xor (seed ushr 7)
+        seed = seed xor (seed shl 17)
+        return (seed ushr 11) * (1.0 / (1L shl 53))
+    }
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat =
         if (inputAudioFormat.encoding == C.ENCODING_PCM_16BIT) inputAudioFormat else AudioProcessor.AudioFormat.NOT_SET
-
-    private fun design(current: AutoEq.Eq?, rate: Int, channels: Int) {
-        if (current === designFor && rate == designRate && state.size == coeffs.size * channels * 4) return
-        designFor = current
-        designRate = rate
-        gain = if (current == null) 1.0 else 10.0.pow(current.preampDb / 20)
-        coeffs = current?.filters?.mapNotNull { AutoEq.biquad(it, rate.toDouble()) }?.toTypedArray() ?: emptyArray()
-        state = DoubleArray(coeffs.size * channels * 4)
-    }
 
     override fun queueInput(inputBuffer: ByteBuffer) {
         val remaining = inputBuffer.remaining()
         if (remaining == 0) return
         val channels = inputAudioFormat.channelCount
-        val current = eq
-        design(current, inputAudioFormat.sampleRate, channels)
+        val on = chain.prepare(inputAudioFormat.sampleRate, channels)
         val out = replaceOutputBuffer(remaining)
         val input = inputBuffer.order(ByteOrder.LITTLE_ENDIAN)
-        if (current == null || (coeffs.isEmpty() && gain == 1.0)) {
+        if (!on) {
             out.put(input)
         } else {
-            val n = coeffs.size
             var ch = 0
             while (input.remaining() >= 2) {
-                var x = input.short / 32768.0 * gain
-                for (i in 0 until n) {
-                    val c = coeffs[i]
-                    val s = (i * channels + ch) * 4
-                    val y = c.b0 * x + c.b1 * state[s] + c.b2 * state[s + 1] - c.a1 * state[s + 2] - c.a2 * state[s + 3]
-                    state[s + 1] = state[s]; state[s] = x
-                    state[s + 3] = state[s + 2]; state[s + 2] = y
-                    x = y
-                }
-                // rounded, not truncated: truncation would pull every sample towards zero
-                val v = Math.round(x * 32768.0).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
-                out.putShort(v.toShort())
+                val y = chain.filter(input.short / 32768.0, ch) * 32768.0
+                // below half a step there is nothing to keep: silence stays silence
+                val v = if (abs(y) < 0.5) 0L else Math.round(y + random() - random())
+                out.putShort(v.coerceIn(Short.MIN_VALUE.toLong(), Short.MAX_VALUE.toLong()).toShort())
                 ch = if (ch + 1 == channels) 0 else ch + 1
             }
         }
@@ -89,10 +75,5 @@ class EqProcessor : BaseAudioProcessor() {
         // A new sample rate or channel count designs the filters again, with a clean memory.
     }
 
-    override fun onReset() {
-        designFor = null
-        designRate = 0
-        coeffs = emptyArray()
-        state = DoubleArray(0)
-    }
+    override fun onReset() = chain.reset()
 }

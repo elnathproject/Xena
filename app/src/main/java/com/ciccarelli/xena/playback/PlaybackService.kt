@@ -9,25 +9,35 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.content.Intent
 import android.content.pm.ApplicationInfo
+import android.media.AudioFormat
+import android.media.MediaFormat
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.Format
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.Timeline
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.Renderer
+import androidx.media3.exoplayer.audio.AudioRendererEventListener
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.exoplayer.audio.MediaCodecAudioRenderer
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.util.EventLogger
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import com.ciccarelli.xena.eq.EqChain
 import com.ciccarelli.xena.eq.EqProcessor
 import com.ciccarelli.xena.eq.EqStore
 import com.ciccarelli.xena.ui.MainActivity
@@ -57,29 +67,42 @@ import org.json.JSONObject
  * and Opus declare. The buffer here is larger than ExoPlayer's default (up to two minutes, 32 MB),
  * so over a slow or unsteady connection the next track is already on the phone when it starts,
  * also for uncompressed hi-res files.
+ *
+ * Quality: the lossless files (FLAC, ALAC, WAV, AIFF, WavPack) are decoded and corrected in floating
+ * point and reach the output as floating point, at their full bit depth (SoundTap.Sink); MP3, AAC,
+ * Ogg and Opus are decoded in 16 bits, the path where Media3 trims their encoder delay and padding.
  */
 @OptIn(UnstableApi::class)
 class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
-    private val eq = EqProcessor()
+    private val eq = EqProcessor() // the 16-bit path
+    private val lossless = EqChain() // the floating point path of the lossless files
     private lateinit var eqStore: EqStore
 
     // Kept in a field: SharedPreferences holds its listeners only weakly.
     // Only the profile in use matters here: favorites and the index cache do not touch the sound.
     private val eqListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key == null || key == EqStore.KEY_TEXT) eq.setEq(eqStore.current())
+        if (key == null || key == EqStore.KEY_TEXT) useEq()
+    }
+
+    private fun useEq() {
+        val current = eqStore.current()
+        eq.setEq(current)
+        lossless.eq = current
     }
 
     override fun onCreate() {
         super.onCreate()
         val source = TrackSource(this)
         eqStore = EqStore(this)
-        eq.setEq(eqStore.current())
+        useEq()
         eqStore.prefs.registerOnSharedPreferenceChangeListener(eqListener)
         val debug = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
-        // Headphone correction (AutoEq) as an audio processor of the default sink; in debug builds
-        // the gap probe of the gapless test after it.
-        val processors = if (debug) arrayOf(eq, GapProbe()) else arrayOf(eq)
+        // Headphone correction (AutoEq): on the 16-bit path as an audio processor of the default
+        // sink, on the floating point path in SoundTap.Sink. In debug builds the gap probe of the
+        // gapless test after it, on both paths.
+        val probe = if (debug) GapProbe() else null
+        val processors = if (probe != null) arrayOf(eq, probe) else arrayOf(eq)
         val renderers = object : DefaultRenderersFactory(this) {
             override fun buildAudioSink(
                 context: Context,
@@ -87,11 +110,26 @@ class PlaybackService : MediaSessionService() {
                 enableAudioTrackPlaybackParams: Boolean,
             ): AudioSink = SoundTap.Sink( // the spectrum reads the sound before the correction
                 DefaultAudioSink.Builder(context)
-                    .setEnableFloatOutput(enableFloatOutput)
+                    .setEnableFloatOutput(true) // the lossless files, see SoundTap.Sink
                     .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
                     .setAudioProcessors(processors)
                     .build(),
+                lossless,
+                probe,
             )
+
+            override fun buildAudioRenderers(
+                context: Context,
+                extensionRendererMode: Int,
+                mediaCodecSelector: MediaCodecSelector,
+                enableDecoderFallback: Boolean,
+                audioSink: AudioSink,
+                eventHandler: Handler,
+                eventListener: AudioRendererEventListener,
+                out: ArrayList<Renderer>,
+            ) {
+                out.add(Decoders(context, mediaCodecSelector, enableDecoderFallback, eventHandler, eventListener, audioSink))
+            }
         }
         val player = ExoPlayer.Builder(this, renderers)
             .setMediaSourceFactory(DefaultMediaSourceFactory(source.data, source.extractors))
@@ -266,5 +304,32 @@ class PlaybackService : MediaSessionService() {
 
     companion object {
         private const val SAVE_EVERY_MS = 15_000L
+    }
+}
+
+/**
+ * The audio decoders of Android, which deliver floating point when the output takes it: that is kept
+ * for FLAC and ALAC, so a 24-bit file is not cut to 16 bits; the lossy formats are asked for 16 bits,
+ * the path where Media3 trims their encoder delay and padding.
+ */
+@OptIn(UnstableApi::class)
+private class Decoders(
+    context: Context,
+    selector: MediaCodecSelector,
+    fallback: Boolean,
+    handler: Handler,
+    listener: AudioRendererEventListener,
+    sink: AudioSink,
+) : MediaCodecAudioRenderer(context, selector, fallback, handler, listener, sink) {
+    override fun getMediaFormat(format: Format, codecMimeType: String, codecMaxInputSize: Int, codecOperatingRate: Float): MediaFormat {
+        val f = super.getMediaFormat(format, codecMimeType, codecMaxInputSize, codecOperatingRate)
+        if (Build.VERSION.SDK_INT >= 24 && f.containsKey(MediaFormat.KEY_PCM_ENCODING) && format.sampleMimeType !in LOSSLESS) {
+            f.setInteger(MediaFormat.KEY_PCM_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
+        }
+        return f
+    }
+
+    private companion object {
+        val LOSSLESS = setOf(MimeTypes.AUDIO_FLAC, MimeTypes.AUDIO_ALAC)
     }
 }

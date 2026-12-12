@@ -129,5 +129,6 @@ Every pair of headphones colours the sound in its own way: more bass, a peak in 
 - **Offline:** the chosen profile and the favorites are saved on the phone, whole, so they work without the network.
 - **Up to date:** at every start Xena checks whether AutoEq has published new profiles (one request; nothing is downloaded when the list has not changed) and says how many are new.
 - **What it does to the sound:** a preamp (negative, to leave headroom) and up to ten peaking and shelf filters, exactly as AutoEq publishes them in its `ParametricEQ.txt` files.
+- **Quality:** the lossless files (FLAC, ALAC, WAV, AIFF, WavPack) are decoded, corrected and sent to the output in floating point, at their full bit depth, with or without the correction. MP3, AAC, Ogg and Opus are corrected in 16 bits with a dither, where the player also takes away the silence their encoders add at the two ends; the noise of these codecs is well above that of 16 bits.
 
 AutoEq covers headphones and earphones only, not loudspeakers.

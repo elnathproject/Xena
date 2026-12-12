@@ -626,6 +626,10 @@ def eq_level(left_on, right_on):
     The correction really changes the sound: the 1 kHz tone, measured after it, must change by the
     preamp plus the gain of the HD 600 curve at 1 kHz, computed here from the profile as AutoEq does.
     """
+    paths = re.findall(r"path (.*)", adb("logcat", "-d", "-s", "XenaLevel:*", check=False))
+    print("output path of the tone (FLAC, 24 bits):", paths[-1] if paths else None)
+    if not paths or not paths[-1].startswith("float"):
+        raise SystemExit("the lossless file does not take the floating point path")
     tap(rid="eq_toggle")  # off
     adb("logcat", "-c", check=False)
     sh("input keyevent KEYCODE_MEDIA_PLAY")

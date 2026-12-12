@@ -3,6 +3,7 @@ package com.ciccarelli.xena
 import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor
 import com.ciccarelli.xena.eq.AutoEq
+import com.ciccarelli.xena.eq.EqChain
 import com.ciccarelli.xena.eq.EqProcessor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -110,5 +111,39 @@ class EqProcessorTest {
         val f = p.configure(AudioProcessor.AudioFormat(rate, 2, C.ENCODING_PCM_FLOAT))
         assertEquals(AudioProcessor.AudioFormat.NOT_SET, f)
         assertTrue(!p.isActive)
+    }
+
+    @Test
+    fun theFloatingPointPathHasTheSameCurveWithoutSteps() {
+        // the lossless files: double precision in, floating point out, no rounding to 16 bits
+        for (f in listOf(60.0, 1000.0, 8445.0)) {
+            val chain = EqChain().apply { eq = hd600 }
+            assertTrue(chain.prepare(rate, 1))
+            var inPower = 0.0
+            var outPower = 0.0
+            for (i in 0 until rate) {
+                val x = 1e-4 * sin(2 * PI * f * i / rate) // −80 dBFS: below the last bits of 16-bit audio
+                val y = chain.filter(x, 0).toFloat().toDouble()
+                if (i >= rate / 5) {
+                    inPower += x * x
+                    outPower += y * y
+                }
+            }
+            val expected = hd600.preampDb + hd600.filters.sumOf { AutoEq.biquad(it, rate.toDouble())!!.gainDb(f, rate.toDouble()) }
+            assertEquals("gain at $f Hz", expected, 10 * log10(outPower / inPower), 0.01)
+        }
+        assertTrue(!EqChain().prepare(rate, 2)) // no correction chosen
+    }
+
+    @Test
+    fun theDitherKeepsSilenceAndAddsNoOffset() {
+        val p = configured(hd600)
+        val silence = ByteBuffer.allocateDirect(rate * 4).order(ByteOrder.LITTLE_ENDIAN)
+        silence.position(silence.capacity()).flip()
+        assertTrue(run(p, silence).all { it.toInt() == 0 })
+        // a quiet tone: on average the output is centred on zero, as the input
+        val out = run(configured(hd600), tone(1000.0, 0.001))
+        val mean = (rate / 5 until out.size / 2).sumOf { out[2 * it].toDouble() } / (out.size / 2 - rate / 5)
+        assertTrue("mean $mean", kotlin.math.abs(mean) < 0.05)
     }
 }
