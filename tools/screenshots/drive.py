@@ -965,6 +965,9 @@ def measures(out):
     find(text="Statistics of 0 tracks")
     after = node_text("measures_usage")
     print("after clearing:", after)
+    size = re.search(r"· ([\d.]+) (B|kB|MB) on the phone", after or "")
+    if not size or float(size[1]) * {"B": 1e-3, "kB": 1, "MB": 1000}[size[2]] > 40:
+        raise SystemExit(f"the database does not shrink when cleared: {after!r}")
     shot(out, "18-measures-cleared.png")
     sh("input keyevent KEYCODE_BACK")
 

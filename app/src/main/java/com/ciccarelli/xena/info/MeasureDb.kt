@@ -76,9 +76,11 @@ class MeasureDb private constructor(private val app: Context) : SQLiteOpenHelper
 
     /** Tracks with saved statistics, and the bytes the database takes on the phone. */
     fun usage(): Pair<Long, Long> {
-        val count = readableDatabase.compileStatement("SELECT COUNT(*) FROM $STATS").use { it.simpleQueryForLong() }
+        val db = writableDatabase
+        val count = db.compileStatement("SELECT COUNT(*) FROM $STATS").use { it.simpleQueryForLong() }
+        checkpoint(db)
         val path = app.getDatabasePath(NAME)
-        val bytes = listOf("", "-wal", "-shm", "-journal").sumOf { java.io.File(path.path + it).length() }
+        val bytes = listOf("", "-wal", "-journal").sumOf { java.io.File(path.path + it).length() }
         return count to bytes
     }
 
@@ -87,6 +89,16 @@ class MeasureDb private constructor(private val app: Context) : SQLiteOpenHelper
         val db = writableDatabase
         for (t in TABLES) db.delete(t, null, null)
         db.execSQL("VACUUM")
+        checkpoint(db)
+    }
+
+    /**
+     * What the write-ahead log holds goes into the database and the log is emptied: without this
+     * the log keeps its largest size (VACUUM itself passes through it) and the space shown grows
+     * after a clearing. The "-shm" file is only an index of the log, a few kB while it is open.
+     */
+    private fun checkpoint(db: SQLiteDatabase) {
+        db.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { it.moveToFirst() }
     }
 
     private fun values(r: MeasureRow) = ContentValues().apply {
