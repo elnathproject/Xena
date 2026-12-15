@@ -1,0 +1,1 @@
+The server form now has its own menu entry, Server connection. Settings holds the rest: the local music folder, the downloads folder and the saved measurements. The CSV of all the statistics names each source in plain words.

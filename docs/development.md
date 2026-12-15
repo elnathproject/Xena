@@ -48,6 +48,10 @@ The signing key is stored in the repository secrets `XENA_KEYSTORE_BASE64` (a ba
 
 To build locally, run `./gradlew assembleDebug` (JDK 17 and the Android SDK are needed).
 
+## F-Droid
+
+The texts and images of the app's page on F-Droid are in `fastlane/metadata/android/en-US/`: title, short and full description, icon, screenshots and `changelogs/<versionCode>.txt`, one file for each version, written before its tag. `fdroid/` holds the draft of the F-Droid metadata file. F-Droid builds the app from the tagged source and signs it with its own key, so the F-Droid version and the APK of the GitHub releases cannot be installed over each other: moving from one to the other means uninstalling and setting the app up again.
+
 ## Translations
 
 The interface is in English (`app/src/main/res/values/`), with an Italian translation used when the phone is set to Italian (`app/src/main/res/values-it/`). A unit test checks that the two have the same texts and placeholders.

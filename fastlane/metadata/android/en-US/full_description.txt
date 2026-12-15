@@ -1,0 +1,23 @@
+Xena plays the music in your own folder: an S3 bucket, a WebDAV server such as Nextcloud, ownCloud or a NAS, or a folder of the phone. It is made for people who make music: besides playing mixes, masters and references, it measures their loudness and shows the sound as you listen.
+
+<b>Your folder, from anywhere</b>
+<ul>
+<li>Any S3-compatible bucket or WebDAV server, read directly, with no server in between and no sync</li>
+<li>Optional trust for the self-signed certificate of your own server, and only that one</li>
+<li>WAV, AIFF, FLAC and WavPack, besides mp3, AAC, Ogg Vorbis and Opus; 24-bit, 32-bit and float files reach the output at full resolution</li>
+<li>Gapless playback, search in all the subfolders, downloads for offline listening</li>
+</ul>
+
+<b>Loudness statistics</b>
+For a track or a whole folder: integrated, momentary and short-term LUFS, true peak, RMS, loudness range, a graph of the loudness along the track and how much a streaming service would turn it down. The measurements follow ITU-R BS.1770-4 and EBU R128, and can be exported as CSV.
+
+<b>Monitoring</b>
+A live spectrum, phase correlation per frequency, goniometer, stereo scope, peak meter and loudness meter. Headphone correction with the profiles of the AutoEq project, for about 9000 models, with one tap to compare.
+
+<b>And a complete player</b>
+Queue, shuffle, repeat, cover art, playback with the screen off, controls in the notification and on the lock screen. In English and Italian.
+
+<b>Network and privacy</b>
+Xena connects only to the server you set up and, when you pick a headphone profile, to GitHub, where the AutoEq profiles are published. Always over HTTPS. Keys and passwords are encrypted on the phone with the Android Keystore. No ads, no account, no tracking.
+
+Free software, released under the GNU General Public License, version 3 or later.
