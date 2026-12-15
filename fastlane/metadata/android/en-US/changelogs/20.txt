@@ -1,0 +1,1 @@
+No changes in the app itself. Texts, icon and screenshots for the app's page on F-Droid; the text of each GitHub release now comes from its changelog.
