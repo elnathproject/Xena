@@ -1,6 +1,6 @@
 # Draft of the F-Droid inclusion file for Xena.
 # It does not take part in this repository's build: it is copied to
-# metadata/com.ciccarelli.xena.yml in a fork of F-Droid's "fdroiddata"
+# metadata/com.alessandrociccarelli.xena.yml in a fork of F-Droid's "fdroiddata"
 # repository, from which the merge request is made.
 
 Categories:
@@ -18,14 +18,14 @@ RepoType: git
 Repo: https://github.com/elnathproject/Xena.git
 
 Builds:
-  - versionName: 0.13.1
-    versionCode: 19
-    commit: c460fee2fb2b1a5f8f15b272156309084d35e60a
+  - versionName: 0.13.3
+    versionCode: 21
+    commit: e8be552d7dc92bb707041599c1d04b939d784565
     subdir: app
     gradle:
       - yes
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags
-CurrentVersion: 0.13.1
-CurrentVersionCode: 19
+CurrentVersion: 0.13.3
+CurrentVersionCode: 21
