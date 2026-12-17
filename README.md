@@ -93,7 +93,7 @@ Queue, shuffle, repeat, cover art, playback with the screen off, controls in the
 
 ## Getting started
 
-1. Download `Xena.apk` from the [latest release](https://github.com/elnathproject/Xena/releases/latest) and open it on the phone. Android asks to allow installing apps from that source. New versions install over the old one and keep the settings.
+1. Download `Xena.apk` from the [latest release](https://github.com/elnathproject/Xena/releases/latest) and open it on the phone. Android asks to allow installing apps from that source. New versions install over the old one and keep the settings. From version 0.13.3 the app has a new identifier, `com.alessandrociccarelli.xena`, so Android sees it as a different app from versions up to 0.13.2: uninstall the old version first and set up the server connection again.
 2. Choose where your music is: a server or a folder of the phone.
 3. For a server, enter its address and your access details, or import them from `rclone.conf`. **Test the connection** tells you if they work. For S3, a key that can only read and list the bucket is enough.
 

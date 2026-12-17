@@ -1,0 +1,1 @@
+The app has a new identifier, com.alessandrociccarelli.xena, based on the author's own domain. Android sees it as a new app: uninstall the previous version first and set up the server connection again. Settings, saved keys and downloads are not carried over.

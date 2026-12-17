@@ -17,7 +17,11 @@ import time
 import urllib.request
 import xml.etree.ElementTree as ET
 
-PKG = "com.ciccarelli.xena"
+# The application ID (the installed package) and the namespace (the package of the classes) differ:
+# both are read from the Gradle file.
+GRADLE = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../app/build.gradle.kts"), encoding="utf-8").read()
+PKG = re.search(r'applicationId = "([^"]+)"', GRADLE).group(1)
+MAIN_ACTIVITY = re.search(r'namespace = "([^"]+)"', GRADLE).group(1) + ".ui.MainActivity"
 SERVER = "https://cloud.example.com:8443/"
 EXAMPLE_URL = "https://cloud.example.com/music/"
 ALBUM = "Elm Quartet - Night Studies"
@@ -139,7 +143,7 @@ def main():
     demo_status_bar()
 
     # first start: nothing set up yet, so the app asks where the music is
-    sh(f"am start -W -n {PKG}/.ui.MainActivity")
+    sh(f"am start -W -n {PKG}/{MAIN_ACTIVITY}")
     tap(text="On a server (S3 or WebDAV)", timeout=150)  # the first start can be slow on the emulator
     tap(rid="type_webdav")
     type_into("dav_url", EXAMPLE_URL)
@@ -220,7 +224,7 @@ def main():
     # Xena closed and opened again: paused on the last track
     sh(f"am force-stop {PKG}")
     time.sleep(2)
-    sh(f"am start -W -n {PKG}/.ui.MainActivity")
+    sh(f"am start -W -n {PKG}/{MAIN_ACTIVITY}")
     end = time.time() + 40
     while True:
         root = dump()

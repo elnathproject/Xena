@@ -23,6 +23,7 @@ import android.provider.DocumentsContract
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import com.ciccarelli.xena.BuildConfig
 import com.ciccarelli.xena.R
 import com.ciccarelli.xena.data.ConfigStore
 import com.ciccarelli.xena.data.Library
@@ -246,7 +247,7 @@ class DownloadService : Service() {
     companion object {
         private const val CHANNEL = "downloads"
         private const val NOTIFICATION_ID = 7
-        private const val ACTION_CANCEL = "com.ciccarelli.xena.download.CANCEL"
+        private const val ACTION_CANCEL = "${BuildConfig.APPLICATION_ID}.download.CANCEL"
         private const val EXTRA_KEYS = "keys"
 
         /** Keys of tracks, or prefixes («…/») of folders, of the server in use. */

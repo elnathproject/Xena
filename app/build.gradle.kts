@@ -13,11 +13,11 @@ android {
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.ciccarelli.xena"
+        applicationId = "com.alessandrociccarelli.xena"
         minSdk = 26
         targetSdk = 34
-        versionCode = 20
-        versionName = "0.13.2"
+        versionCode = 21
+        versionName = "0.13.3"
     }
 
     signingConfigs {
@@ -30,6 +30,11 @@ android {
                 storeType = "pkcs12"
             }
         }
+    }
+
+    // BuildConfig.APPLICATION_ID: the application ID differs from the namespace.
+    buildFeatures {
+        buildConfig = true
     }
 
     buildTypes {
